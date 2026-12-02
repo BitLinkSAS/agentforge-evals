@@ -14,17 +14,21 @@ medir esa variación también es evaluar).
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
+import time
+import uuid
 
 import httpx
 
 from .auth import service_token
-from .bundles import Agent, Team, load_agent, load_team
-from .contracts import Evidence, Profile
+from .bundles import Agent, BundleError, Team, canonical, load_agent, load_team
+from .contracts import Evidence, Profile, RegressionOutcome
 
 EXECUTE = "/api/internal/evals/ejecutar-caso/"
 
@@ -38,6 +42,8 @@ class CaseRun:
     case_id: str
     run: int
     job: int
+    # Huella del caso: dos versiones sólo se comparan en los casos que no cambiaron.
+    key: str = ""
 
 
 @dataclass
@@ -121,38 +127,219 @@ def run_bundle(path, *, api_client: httpx.Client, evals_client: httpx.Client, se
         job = evals_client.post(f"/v1/runs/{run}/evaluations", json=_profile(bundle, case).model_dump(mode="json"),
                                 headers=ingest_auth)
         job.raise_for_status()
-        report.cases.append(CaseRun(case["id"], run, job.json()["job_id"]))
+        report.cases.append(CaseRun(case["id"], run, job.json()["job_id"], case_key(case)))
     return report
+
+
+def case_key(case: dict) -> str:
+    material = {k: v for k, v in case.items() if k not in ("dataset", "dataset_version")}
+    return case["id"] + ":" + hashlib.sha256(canonical(material)).hexdigest()[:16]
 
 
 def gate(evals_client: httpx.Client, report: Report, *, seed: str) -> list[dict]:
     """Casos y métricas que no aprueban: por debajo del umbral, sin medir, con la
     evaluación en error o todavía pendiente. Lo que no se ha medido no aprueba."""
     auth = {"Authorization": "Bearer " + service_token(seed, "ingest", report.org)}
-    failures = []
+    jobs = []
     for case in report.cases:
         detail = evals_client.get(f"/v1/runs/{case.run}", headers=auth).json()
-        job = next((j for j in detail["jobs"] if j["id"] == case.job), None)
+        jobs.append((case.case_id, next((j for j in detail["jobs"] if j["id"] == case.job), None)))
+    return failures_of(jobs, report.thresholds)
+
+
+def failures_of(jobs, thresholds: dict) -> list[dict]:
+    """`jobs`: pares (caso, trabajo con `status` y `results`, o None)."""
+    failures = []
+    for case_id, job in jobs:
         if job and job["status"] == "error":
-            failures.append({"case_id": case.case_id, "metric": "error_de_evaluacion", "score": None,
+            failures.append({"case_id": case_id, "metric": "error_de_evaluacion", "score": None,
                              "threshold": None, "reason": "el worker no pudo evaluar"})
             continue
         if not job or job["status"] != "done":
-            failures.append({"case_id": case.case_id, "metric": "pendiente", "score": None, "threshold": None,
+            failures.append({"case_id": case_id, "metric": "pendiente", "score": None, "threshold": None,
                              "reason": "sin resultado todavía"})
             continue
         results = {r["metric"]: r for r in job["results"]}
-        for metric, threshold in report.thresholds.items():
+        for metric, threshold in thresholds.items():
             result = results.get(metric)
             if result is None:
-                failures.append({"case_id": case.case_id, "metric": metric, "score": None,
+                failures.append({"case_id": case_id, "metric": metric, "score": None,
                                  "threshold": threshold, "reason": "no medido"})
             elif result["state"] == "not_applicable":
                 continue
             elif result["score"] is None or result["score"] < threshold:
-                failures.append({"case_id": case.case_id, "metric": metric, "score": result["score"],
+                failures.append({"case_id": case_id, "metric": metric, "score": result["score"],
                                  "threshold": threshold, "reason": result["reason"]})
     return failures
+
+
+# -- corridas pedidas por la API (POST /v1/regressions) ---------------------------
+#
+# La API exporta la carpeta a EVALS_BUNDLES_DIR cuando cambia la versión del
+# agente y encola la corrida. El worker la lleva por tres estados: `running`
+# (ejecuta los casos con `run_bundle`), `scoring` (espera a que el worker
+# puntúe cada caso) y `done` con el veredicto, o `error` con el motivo.
+
+# Más que una corrida larga: cada caso es una conversación real con el modelo.
+LEASE_S = 3600
+# Sube cuando sube lo malo. `abstention` no se compara: abstenerse puede ser lo
+# correcto, y sin la referencia del caso no es mejor ni peor.
+LOWER_IS_BETTER = frozenset({"technical_error"})
+NOT_COMPARED = frozenset({"abstention"})
+_SAFE_ORG = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+
+
+def tolerance() -> float:
+    # El modelo no es determinista: una caída menor que esto es ruido de muestreo.
+    return float(os.getenv("EVAL_REGRESSION_TOLERANCE", "0.05"))
+
+
+def bundle_path(bundles, org: str, kind: str, slug: str) -> Path | None:
+    """tenants/<org>/<kind>s/<slug> bajo la raíz, o None si saldría de ella (I-2)."""
+    if not org or not _SAFE_ORG.match(org):
+        return None
+    root = Path(bundles).resolve()
+    path = (root / "tenants" / org / (kind + "s") / slug).resolve()
+    return path if root in path.parents else None
+
+
+def public_regression(row: dict) -> dict:
+    outcome = json.loads(row["outcome"]) if row.get("outcome") else None
+    if outcome:
+        outcome = RegressionOutcome.model_validate(outcome).model_dump(mode="json")
+    return {**{k: row.get(k) for k in ("id", "kind", "slug", "tag", "baseline", "status", "created", "updated",
+                                        "target_id", "config_hash", "error")}, "outcome": outcome}
+
+
+def _scores(jobs) -> dict:
+    """Puntuación de cada métrica en cada caso (sólo lo puntuado)."""
+    return {key: {r["metric"]: r["score"] for r in job["results"] if r["state"] == "scored"}
+            for key, job in jobs if job and job["status"] == "done"}
+
+
+def _aggregate(scores: dict) -> dict:
+    sums = {}
+    for values in scores.values():
+        for metric, score in values.items():
+            count, total = sums.get(metric, (0, 0.0))
+            sums[metric] = (count + 1, total + score)
+    return {m: {"scored": c, "mean": t / c} for m, (c, t) in sorted(sums.items())}
+
+
+def _compare(report: dict, scores: dict, baseline: dict | None, baseline_id: int) -> dict:
+    result = {"baseline": baseline_id, "baseline_config_hash": baseline and baseline.get("config_hash"),
+              "comparable": False, "reason": None, "cases": 0, "metrics": {}, "worse": []}
+    if baseline is None or baseline["status"] != "done":
+        result["reason"] = "la corrida de referencia no terminó"
+        return result
+    previous = json.loads(baseline["report"])
+    if baseline["target_id"] != report["target_id"] or baseline["kind"] != report["kind"]:
+        result["reason"] = "la referencia es de otro agente o equipo"
+        return result
+    same_profile = lambda p: (p.get("revision"), tuple(p.get("metrics") or ()))
+    if same_profile(previous["profile"]) != same_profile(report["profile"]):
+        result["reason"] = "la referencia usó otro perfil de evaluación"
+        return result
+    before = json.loads(baseline["outcome"]).get("case_scores", {})
+    common = sorted(set(before) & set(scores))
+    if not common:
+        result["reason"] = "no hay casos en común con la referencia"
+        return result
+    result.update(comparable=True, cases=len(common))
+    margin = tolerance()
+    metrics = sorted({m for k in common for m in scores[k]} - NOT_COMPARED)
+    for metric in metrics:
+        pairs = [(before[k][metric], scores[k][metric]) for k in common if metric in before[k] and metric in scores[k]]
+        if not pairs:
+            continue
+        old = sum(p[0] for p in pairs) / len(pairs)
+        new = sum(p[1] for p in pairs) / len(pairs)
+        result["metrics"][metric] = {"baseline": old, "candidate": new, "delta": new - old}
+        if (new - old > margin) if metric in LOWER_IS_BETTER else (old - new > margin):
+            result["worse"].append(metric)
+    return result
+
+
+def _finish(db, row) -> bool:
+    """Cierra una corrida en `scoring` si el worker ya puntuó todos sus casos."""
+    report = json.loads(row["report"])
+    jobs = []
+    for case in report["cases"]:
+        job = db.execute("SELECT status,results FROM jobs WHERE id=? AND run=?", (case["job"], case["run"])).fetchone()
+        jobs.append((case, {"status": job["status"], "results": json.loads(job["results"])} if job else None))
+    if any(job is None or job["status"] in ("queued", "running") for _, job in jobs):
+        return False
+    failures = failures_of([(c["case_id"], j) for c, j in jobs], report["thresholds"])
+    scores = _scores([(c["key"], j) for c, j in jobs])
+    comparison = None
+    if row["baseline"] is not None:
+        baseline = db.execute("SELECT * FROM regressions WHERE id=? AND tenant=?",
+                              (row["baseline"], row["tenant"])).fetchone()
+        comparison = _compare(report, scores, dict(baseline) if baseline else None, row["baseline"])
+    verdict = "worse" if comparison and comparison["worse"] else "failed" if failures else "passed"
+    outcome = {"verdict": verdict, "failures": failures, "metrics": _aggregate(scores), "comparison": comparison,
+               "case_scores": scores}
+    db.execute("UPDATE regressions SET status='done',outcome=?,updated=?,claim=NULL WHERE id=? AND status='scoring'",
+               (json.dumps(outcome, sort_keys=True), _now(), row["id"]))
+    return True
+
+
+def _now():
+    from .store import now
+    return now()
+
+
+def work_regression(store, *, api_client, evals_client, seed: str, bundles, journal) -> bool:
+    """Un paso del worker. Devuelve True si avanzó alguna corrida."""
+    with store.connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        for row in db.execute("SELECT * FROM regressions WHERE status='scoring' ORDER BY id").fetchall():
+            if _finish(db, row):
+                return True
+        # Una corrida cortada a mitad se retoma: el diario evita volver a ejecutar lo ya ejecutado.
+        row = db.execute("""SELECT * FROM regressions WHERE status='queued' OR (status='running' AND lease<?)
+                            ORDER BY id LIMIT 1""", (time.time(),)).fetchone()
+        if row is None:
+            return False
+        claim = uuid.uuid4().hex
+        db.execute("UPDATE regressions SET status='running',claim=?,lease=?,updated=? WHERE id=?",
+                   (claim, time.time() + LEASE_S, _now(), row["id"]))
+    path = bundle_path(bundles, row["tenant"], row["kind"], row["slug"])
+    try:
+        if path is None:
+            raise RegressionError("Carpeta fuera de la raíz")
+        report = run_bundle(path, api_client=api_client, evals_client=evals_client, seed=seed, tag=row["tag"],
+                            journal=Path(journal))
+        if report.org != row["tenant"]:
+            raise RegressionError("La carpeta es de otra organización")
+        fields = {"status": "scoring", "target_id": report.target_id, "config_hash": report.config_hash,
+                  "report": json.dumps({"kind": report.kind, "target_id": report.target_id,
+                                        "config_hash": report.config_hash, "profile": report.profile,
+                                        "thresholds": report.thresholds,
+                                        "cases": [asdict(c) for c in report.cases]}, sort_keys=True)}
+    except (RegressionError, BundleError) as exc:
+        # Sus mensajes nombran archivo y motivo, nunca un valor secreto.
+        fields = {"status": "error", "error": str(exc)[:500]}
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        # El texto de un error de red puede llevar la URL interna.
+        fields = {"status": "error", "error": "Fallo al ejecutar o archivar: " + type(exc).__name__}
+    with store.connection() as db:
+        db.execute("UPDATE regressions SET " + ",".join(k + "=?" for k in fields) + ",updated=?,claim=NULL "
+                   "WHERE id=? AND claim=?", (*fields.values(), _now(), row["id"], claim))
+    return True
+
+
+def runner_from_env(store):
+    """El paso de regresión del worker, o None sin semilla: sin ella no hay tokens `run` ni `ingest`."""
+    seed = os.getenv("EVALS_TOKEN_SEED")
+    if not seed:
+        return None
+    api = httpx.Client(base_url=os.getenv("AGENTFORGE_API_URL", "http://api:8000"), timeout=120)
+    evals = httpx.Client(base_url=os.getenv("EVALS_BASE_URL", "http://127.0.0.1:8017"), timeout=30)
+    bundles = os.getenv("EVALS_BUNDLES_DIR", "/data/bundles")
+    journal = Path(os.getenv("EVALS_JOURNAL_DIR", ".runtime/regresiones"))
+    return lambda: work_regression(store, api_client=api, evals_client=evals, seed=seed, bundles=bundles,
+                                   journal=journal)
 
 
 def main(argv=None):
@@ -172,7 +359,6 @@ def main(argv=None):
         output = {"target": report.target_id, "config_hash": report.config_hash, "tag": report.tag,
                   "runs": [c.__dict__ for c in report.cases]}
         if args.gate:
-            import time
             for _ in range(120):
                 failures = gate(evals, report, seed=seed)
                 if not any(f["metric"] == "pendiente" for f in failures):

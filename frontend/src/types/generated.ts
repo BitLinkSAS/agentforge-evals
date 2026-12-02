@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Label
+         * @description Etiqueta humana: la persona que atendió dice si la tarea se resolvió.
+         */
+        post: operations["label_v1_labels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operations": {
         parameters: {
             query?: never;
@@ -30,6 +50,43 @@ export interface paths {
         };
         /** Operations */
         get: operations["operations_v1_operations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/regressions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regress
+         * @description Encola la regresión de una carpeta exportada de la organización del token (contracts/03).
+         */
+        post: operations["regress_v1_regressions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/regressions/{rid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Regression */
+        get: operations["regression_v1_regressions__rid__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -155,6 +212,25 @@ export interface components {
             };
             /** Total */
             total: number;
+        };
+        /** Comparison */
+        Comparison: {
+            /** Baseline */
+            baseline: number;
+            /** Baseline Config Hash */
+            baseline_config_hash: string | null;
+            /** Cases */
+            cases: number;
+            /** Comparable */
+            comparable: boolean;
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["MetricChange"];
+            };
+            /** Reason */
+            reason: string | null;
+            /** Worse */
+            worse: string[];
         };
         /** DailyCounts */
         DailyCounts: {
@@ -310,6 +386,19 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** GateFailure */
+        GateFailure: {
+            /** Case Id */
+            case_id: string;
+            /** Metric */
+            metric: string;
+            /** Reason */
+            reason: string;
+            /** Score */
+            score: number | null;
+            /** Threshold */
+            threshold: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -337,12 +426,35 @@ export interface components {
              */
             status: "queued" | "running" | "done" | "error";
         };
+        /** LabelReceipt */
+        LabelReceipt: {
+            /** Labeled */
+            labeled: string[];
+            /** Unknown */
+            unknown: string[];
+        };
+        /** LabelRequest */
+        LabelRequest: {
+            /** Run Ids */
+            run_ids: string[];
+            /** Task Verified */
+            task_verified: boolean;
+        };
         /** MetricAggregate */
         MetricAggregate: {
             /** Mean */
             mean: number | null;
             /** Scored */
             scored: number;
+        };
+        /** MetricChange */
+        MetricChange: {
+            /** Baseline */
+            baseline: number;
+            /** Candidate */
+            candidate: number;
+            /** Delta */
+            delta: number;
         };
         /** Page */
         Page: {
@@ -388,6 +500,67 @@ export interface components {
             sampling: string;
             /** Sha256 */
             sha256: string;
+        };
+        /** Regression */
+        Regression: {
+            /** Baseline */
+            baseline: number | null;
+            /** Config Hash */
+            config_hash: string | null;
+            /** Created */
+            created: string;
+            /** Error */
+            error: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "agent" | "team";
+            outcome: components["schemas"]["RegressionOutcome"] | null;
+            /** Slug */
+            slug: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "scoring" | "done" | "error";
+            /** Tag */
+            tag: string;
+            /** Target Id */
+            target_id: string | null;
+            /** Updated */
+            updated: string;
+        };
+        /** RegressionOutcome */
+        RegressionOutcome: {
+            comparison: components["schemas"]["Comparison"] | null;
+            /** Failures */
+            failures: components["schemas"]["GateFailure"][];
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["MetricAggregate"];
+            };
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "passed" | "failed" | "worse";
+        };
+        /** RegressionRequest */
+        RegressionRequest: {
+            /** Baseline */
+            baseline?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "agent" | "team";
+            /** Slug */
+            slug: string;
+            /** Tag */
+            tag: string;
         };
         /** Result */
         Result: {
@@ -620,6 +793,39 @@ export interface operations {
             };
         };
     };
+    label_v1_labels_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     operations_v1_operations_get: {
         parameters: {
             query?: {
@@ -638,6 +844,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regress_v1_regressions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegressionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Regression"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regression_v1_regressions__rid__get: {
+        parameters: {
+            query?: {
+                org?: string | null;
+            };
+            header?: never;
+            path: {
+                rid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Regression"];
                 };
             };
             /** @description Validation Error */

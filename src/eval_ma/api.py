@@ -15,17 +15,20 @@ from starlette.concurrency import run_in_threadpool
 from . import reporting
 from .auth import Authenticator, Principal
 from .annotations import preview
-from .contracts import Detail, Evidence, Mode, Page, Profile, Receipt, Summary
+from .contracts import (Detail, Evidence, LabelReceipt, LabelRequest, Mode, Page, Profile, Receipt, Regression,
+                        RegressionRequest, Summary)
 from .evidence import State, Verdict
 from .judge import configuration
 from .otlp import project
+from .regression import bundle_path, public_regression
 from .store import Conflict, Limit, database
 
 auth = HTTPBearer(auto_error=False)
 MAX_BYTES = 2_000_000
 
 
-def create_app(store=None, keys=None, sample_rate=None, daily_cap=None, token_seed=None, jwt_issuer=None, jwks=None):
+def create_app(store=None, keys=None, sample_rate=None, daily_cap=None, token_seed=None, jwt_issuer=None, jwks=None,
+               bundles=None):
     @asynccontextmanager
     async def lifespan(app):
         app.state.db = store or database()
@@ -40,6 +43,7 @@ def create_app(store=None, keys=None, sample_rate=None, daily_cap=None, token_se
             raise ValueError("Configure un secreto único de al menos 24 caracteres por organización")
         app.state.rate = float(os.getenv("EVAL_SAMPLE_RATE","1")) if sample_rate is None else sample_rate
         app.state.cap = int(os.getenv("EVAL_ONLINE_DAILY_CAP","1000")) if daily_cap is None else daily_cap
+        app.state.bundles = bundles or os.getenv("EVALS_BUNDLES_DIR","/data/bundles")
         app.state.profile = Profile.model_validate_json(os.getenv("EVAL_DEFAULT_PROFILE","{}"))
         if "judge" in app.state.profile.metrics or not 0 <= app.state.rate <= 1 or app.state.cap < 0:
             raise ValueError("Configuración automática inválida")
@@ -203,6 +207,34 @@ def create_app(store=None, keys=None, sample_rate=None, daily_cap=None, token_se
                     annotation["annotator_kind"] = "LLM"
             items.append({"metric":result.metric,**item})
         return {"platform":platform,"evidence_sha256":run["sha256"],"profile_hash":job["profile_hash"],"items":items}
+
+    @api.post("/v1/regressions",response_model=Regression,status_code=202)
+    def regress(body: RegressionRequest, org: str=Depends(tenant)):
+        """Encola la regresión de una carpeta exportada de la organización del token (contracts/03)."""
+        path = bundle_path(api.state.bundles,org,body.kind,body.slug)
+        if path is None or not (path / ("team.yaml" if body.kind=="team" else "agent.yaml")).is_file():
+            raise HTTPException(404,"Carpeta desconocida")
+        try:
+            row = api.state.db.request_regression(org,body.kind,body.slug,body.tag,body.baseline)
+        except LookupError:
+            raise HTTPException(404,"Regresión de referencia desconocida") from None
+        return public_regression(row)
+
+    @api.get("/v1/regressions/{rid}",response_model=Regression)
+    def regression(rid: int, org: str | None=Depends(reader)):
+        with api.state.db.connection() as db:
+            if org is None:
+                row = db.execute("SELECT * FROM regressions WHERE id=?",(rid,)).fetchone()
+            else:
+                row = db.execute("SELECT * FROM regressions WHERE id=? AND tenant=?",(rid,org)).fetchone()
+        if row is None:
+            raise HTTPException(404,"Regresión desconocida")
+        return public_regression(dict(row))
+
+    @api.post("/v1/labels",response_model=LabelReceipt)
+    def label(body: LabelRequest, org: str=Depends(tenant)):
+        """Etiqueta humana: la persona que atendió dice si la tarea se resolvió."""
+        return api.state.db.label(org,body.run_ids,body.task_verified)
 
     original = api.openapi
     def openapi():

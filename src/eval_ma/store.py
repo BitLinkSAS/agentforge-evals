@@ -53,6 +53,16 @@ class Store:
                     results TEXT NOT NULL DEFAULT '[]', evaluator_usage TEXT, paid INTEGER NOT NULL DEFAULT 0,
                     UNIQUE(run,profile_hash));
                 CREATE INDEX IF NOT EXISTS job_queue ON jobs(status,id);
+                CREATE TABLE IF NOT EXISTS regressions (
+                    id INTEGER PRIMARY KEY, tenant TEXT NOT NULL, kind TEXT NOT NULL, slug TEXT NOT NULL,
+                    tag TEXT NOT NULL, baseline INTEGER REFERENCES regressions(id), status TEXT NOT NULL,
+                    created TEXT NOT NULL, updated TEXT NOT NULL, lease REAL, claim TEXT, target_id TEXT,
+                    config_hash TEXT, report TEXT, outcome TEXT, error TEXT,
+                    UNIQUE(tenant,kind,slug,tag));
+                CREATE INDEX IF NOT EXISTS regression_queue ON regressions(status,id);
+                CREATE TABLE IF NOT EXISTS labels (
+                    tenant TEXT NOT NULL, run_id TEXT NOT NULL, task_verified INTEGER NOT NULL,
+                    labeled_at TEXT NOT NULL, PRIMARY KEY(tenant,run_id));
             """)
 
     @contextmanager
@@ -117,6 +127,39 @@ class Store:
                 raise Limit("Presupuesto diario de llamadas al juez agotado")
         return db.execute("INSERT INTO jobs(run,profile_hash,config,status,created,paid) VALUES(?,?,?,'queued',?,?)",
                           (rid,digest,payload,stamp,int(paid))).lastrowid
+
+    def request_regression(self, tenant, kind, slug, tag, baseline):
+        """Encola una regresión. La misma etiqueta devuelve la misma fila: reintentar no duplica."""
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            old = db.execute("SELECT * FROM regressions WHERE tenant=? AND kind=? AND slug=? AND tag=?",
+                             (tenant,kind,slug,tag)).fetchone()
+            if old:
+                return dict(old)
+            if baseline is not None and not db.execute("SELECT 1 FROM regressions WHERE id=? AND tenant=?",
+                                                       (baseline,tenant)).fetchone():
+                raise LookupError("Referencia desconocida")
+            stamp = now()
+            rid = db.execute("""INSERT INTO regressions(tenant,kind,slug,tag,baseline,status,created,updated)
+                VALUES(?,?,?,?,?,'queued',?,?)""",(tenant,kind,slug,tag,baseline,stamp,stamp)).lastrowid
+            return dict(db.execute("SELECT * FROM regressions WHERE id=?",(rid,)).fetchone())
+
+    def label(self, tenant, run_ids, task_verified):
+        """Etiqueta humana de resultado verificado. La evidencia archivada no cambia (I-1):
+        cambia la proyección `runs.task_verified`, y la etiqueta queda en `labels`."""
+        stamp, labeled, unknown = now(), [], []
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            for run_id in dict.fromkeys(run_ids):
+                if db.execute("UPDATE runs SET task_verified=? WHERE tenant=? AND run_id=?",
+                              (int(task_verified),tenant,run_id)).rowcount:
+                    db.execute("""INSERT INTO labels(tenant,run_id,task_verified,labeled_at) VALUES(?,?,?,?)
+                        ON CONFLICT(tenant,run_id) DO UPDATE SET task_verified=excluded.task_verified,
+                        labeled_at=excluded.labeled_at""",(tenant,run_id,int(task_verified),stamp))
+                    labeled.append(run_id)
+                else:
+                    unknown.append(run_id)
+        return {"labeled":labeled,"unknown":unknown}
 
     def work_one(self):
         with self.connection() as db:

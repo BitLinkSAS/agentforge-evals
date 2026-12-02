@@ -186,3 +186,80 @@ class Summary(BaseModel):
     by_agent: list[AgentCounts]
     # Por día UTC de recepción, en orden.
     daily: list[DailyCounts]
+
+
+# -- regresión pedida por la API (contracts/03) ---------------------------------
+
+# El slug es el nombre de la carpeta (contracts/01): sin separadores, nunca sale de tenants/<org>/.
+Slug = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,99}$")]
+Tag = Annotated[str, Field(pattern=r"^[A-Za-z0-9._-]{1,100}$")]
+
+
+class RegressionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["agent", "team"]
+    slug: Slug
+    tag: Tag
+    # Corrida de la versión anterior con la que comparar; de la misma organización.
+    baseline: int | None = Field(None, ge=1)
+
+
+class GateFailure(BaseModel):
+    case_id: str
+    metric: str
+    score: float | None
+    threshold: float | None
+    reason: str
+
+
+class MetricChange(BaseModel):
+    baseline: float
+    candidate: float
+    delta: float
+
+
+class Comparison(BaseModel):
+    baseline: int
+    baseline_config_hash: str | None
+    # Sólo se compara el mismo agente, con el mismo perfil, sobre los casos que no cambiaron.
+    comparable: bool
+    reason: str | None
+    cases: int
+    metrics: dict[str, MetricChange]
+    worse: list[str]
+
+
+class RegressionOutcome(BaseModel):
+    # worse: alguna métrica cae frente a la referencia; failed: algún caso no pasa su umbral.
+    verdict: Literal["passed", "failed", "worse"]
+    failures: list[GateFailure]
+    metrics: dict[str, MetricAggregate]
+    comparison: Comparison | None
+
+
+class Regression(BaseModel):
+    id: int
+    kind: Literal["agent", "team"]
+    slug: str
+    tag: str
+    baseline: int | None
+    status: Literal["queued", "running", "scoring", "done", "error"]
+    created: str
+    updated: str
+    target_id: str | None
+    config_hash: str | None
+    outcome: RegressionOutcome | None
+    error: str | None
+
+
+# -- etiquetas humanas -----------------------------------------------------------
+
+class LabelRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    run_ids: list[Identifier] = Field(min_length=1, max_length=200)
+    task_verified: bool
+
+
+class LabelReceipt(BaseModel):
+    labeled: list[str]
+    unknown: list[str]

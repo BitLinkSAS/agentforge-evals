@@ -21,6 +21,9 @@
 | `GET /v1/runs/{id}/evidence` | Bytes originales |
 | `GET /v1/runs/{id}/evaluations/{jid}/annotations` | Anotaciones para Opik o Phoenix |
 | `GET /v1/summary` | Resumen |
+| `POST /v1/regressions` | Regresión de una carpeta exportada, pedida por la API ([03](03-ejecucion-de-regresion.md)) |
+| `GET /v1/regressions/{id}` | Estado y veredicto de la corrida |
+| `POST /v1/labels` | Etiqueta humana `task_verified` de ejecuciones ya archivadas |
 | `GET /v1/operations` | Cola |
 | `GET /health` | Salud |
 
@@ -64,7 +67,10 @@ interno del compose, `manage.py check` avisa con `evals.W002`.
 | `EVAL_ONLINE_DAILY_CAP` | `1000` | Tope de trabajos automáticos por organización y día |
 | `EVAL_DEFAULT_PROFILE` | métricas deterministas | Perfil automático |
 | `EVALS_BUNDLES_DIR` | `/data/bundles` | Raíz `tenants/…` de las carpetas exportadas |
-| `AGENTFORGE_API_URL` | `http://api:8000` | Para `eval-regress` |
+| `AGENTFORGE_API_URL` | `http://api:8000` | Para `eval-regress` y el worker |
+| `EVALS_BASE_URL` (worker) | `http://127.0.0.1:8017` | Dónde archiva el worker lo que ejecuta una regresión; en el compose, `http://evals-api:8017` |
+| `EVALS_JOURNAL_DIR` | `/data/regresiones` en la imagen | Diario de las regresiones |
+| `EVAL_REGRESSION_TOLERANCE` | `0.05` | Caída de una métrica frente a la versión anterior que se considera ruido |
 | `EVAL_JUDGE_*` | tope 0 | Juez opcional; ver el README |
 
 Arrancar sin ninguna credencial configurada falla: evals no arranca abierto.
