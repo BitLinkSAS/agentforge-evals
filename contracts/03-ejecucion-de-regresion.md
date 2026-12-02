@@ -115,3 +115,63 @@ Esquema: `schemas/ejecutar-caso.schema.json`, en `request`.
   - un resultado que sigue pendiente.
 
   Lo que no se ha medido no aprueba.
+
+## Corrida pedida por la API (regresión por agente)
+
+La API no espera a que alguien corra `eval-regress` a mano. Cuando cambia la
+versión publicada de un agente, exporta su carpeta a `EVALS_BUNDLES_DIR`
+(volumen compartido) y pide la corrida:
+
+```
+POST /v1/regressions          Authorization: Bearer afe1.ingest.<org>.<mac>
+{"kind": "agent", "slug": "soporte", "tag": "v7-1a2b3c4d5e6f7a8b", "baseline": 41}
+→ 202 Regression {"id": 42, "status": "queued", …}
+
+GET /v1/regressions/42        → Regression {"status": "done", "outcome": {"verdict": "worse", …}}
+```
+
+- **La organización sale del token** y la carpeta es
+  `tenants/<org>/<kind>s/<slug>` bajo la raíz: una carpeta de otra
+  organización, o que no existe, responde `404` (I-2). El `slug` no admite
+  separadores (`^[a-z0-9][a-z0-9-]{0,99}$`).
+- **Misma etiqueta, misma corrida.** Repetir el POST devuelve la fila original:
+  la API puede reintentar sin duplicar conversaciones con el modelo.
+- **`baseline`** es la corrida de la versión anterior del mismo agente, de la
+  misma organización (si no, `404`).
+- **El worker la ejecuta** con el mismo corredor que `eval-regress` (diario,
+  todo o nada, `409 version_mismatch` incluidos) y la lleva por
+  `queued → running → scoring → done | error`. Una corrida cortada se retoma
+  sin volver a ejecutar lo que ya está en el diario. `error` trae el motivo,
+  sin URLs ni valores.
+- **Veredicto** (`outcome.verdict`):
+  - `worse`: alguna métrica cae frente a `baseline` más que
+    `EVAL_REGRESSION_TOLERANCE` (0,05 por defecto). `technical_error` empeora
+    al subir; `abstention` no se compara, porque abstenerse puede ser lo
+    correcto.
+  - `failed`: algún caso no pasa su umbral de `thresholds`, con las mismas
+    reglas que `--gate` (lo no medido no aprueba).
+  - `passed`: ninguna de las dos.
+- **Sólo se compara lo comparable** (`comparison.comparable`): el mismo agente
+  o equipo, el mismo perfil (revisión y métricas) y únicamente los casos cuyo
+  contenido no cambió (id más huella del caso). Si no hay nada en común,
+  `comparable: false` con el motivo y el veredicto sale sólo de los umbrales.
+- **La puerta no puede ejecutar un candidato.** La API sólo ejecuta la
+  configuración que sirve tráfico (`409 version_mismatch`), así que la corrida
+  evalúa la versión *ya publicada*: la API **marca** la versión que empeora
+  frente a la anterior; no la bloquea. Bloquear antes de publicar exige que
+  `ejecutar-caso` acepte una configuración candidata, y eso es otro cambio de
+  contrato.
+
+## Etiquetas humanas
+
+```
+POST /v1/labels               Authorization: Bearer afe1.ingest.<org>.<mac>
+{"run_ids": ["<trace_id>", …], "task_verified": true}
+→ 200 {"labeled": ["…"], "unknown": ["…"]}
+```
+
+La persona que atendió la conversación dice si se resolvió. La API envía el
+`run_id` de cada turno de la conversación. evals **no reescribe la
+evidencia** (I-1): cambia la proyección `task_verified` que usan el listado y
+el resumen, y guarda la etiqueta con su fecha. Lo que todavía no llegó, o es de
+otra organización, vuelve en `unknown` para que la API reintente.

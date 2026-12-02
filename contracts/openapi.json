@@ -156,6 +156,69 @@
         "title": "AgentsPage",
         "type": "object"
       },
+      "Comparison": {
+        "properties": {
+          "baseline": {
+            "title": "Baseline",
+            "type": "integer"
+          },
+          "baseline_config_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Config Hash"
+          },
+          "cases": {
+            "title": "Cases",
+            "type": "integer"
+          },
+          "comparable": {
+            "title": "Comparable",
+            "type": "boolean"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricChange"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "worse": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Worse",
+            "type": "array"
+          }
+        },
+        "required": [
+          "baseline",
+          "baseline_config_hash",
+          "comparable",
+          "reason",
+          "cases",
+          "metrics",
+          "worse"
+        ],
+        "title": "Comparison",
+        "type": "object"
+      },
       "DailyCounts": {
         "properties": {
           "day": {
@@ -508,6 +571,53 @@
         "title": "Evidence",
         "type": "object"
       },
+      "GateFailure": {
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "case_id",
+          "metric",
+          "score",
+          "threshold",
+          "reason"
+        ],
+        "title": "GateFailure",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -577,6 +687,56 @@
         "title": "Job",
         "type": "object"
       },
+      "LabelReceipt": {
+        "properties": {
+          "labeled": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labeled",
+            "type": "array"
+          },
+          "unknown": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown",
+            "type": "array"
+          }
+        },
+        "required": [
+          "labeled",
+          "unknown"
+        ],
+        "title": "LabelReceipt",
+        "type": "object"
+      },
+      "LabelRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "run_ids": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Run Ids",
+            "type": "array"
+          },
+          "task_verified": {
+            "title": "Task Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_ids",
+          "task_verified"
+        ],
+        "title": "LabelRequest",
+        "type": "object"
+      },
       "MetricAggregate": {
         "properties": {
           "mean": {
@@ -600,6 +760,29 @@
           "mean"
         ],
         "title": "MetricAggregate",
+        "type": "object"
+      },
+      "MetricChange": {
+        "properties": {
+          "baseline": {
+            "title": "Baseline",
+            "type": "number"
+          },
+          "candidate": {
+            "title": "Candidate",
+            "type": "number"
+          },
+          "delta": {
+            "title": "Delta",
+            "type": "number"
+          }
+        },
+        "required": [
+          "baseline",
+          "candidate",
+          "delta"
+        ],
+        "title": "MetricChange",
         "type": "object"
       },
       "MetricStats": {
@@ -773,6 +956,206 @@
           "sampling"
         ],
         "title": "Receipt",
+        "type": "object"
+      },
+      "Regression": {
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline"
+          },
+          "config_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Hash"
+          },
+          "created": {
+            "title": "Created",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "agent",
+              "team"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RegressionOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "scoring",
+              "done",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "slug",
+          "tag",
+          "baseline",
+          "status",
+          "created",
+          "updated",
+          "target_id",
+          "config_hash",
+          "outcome",
+          "error"
+        ],
+        "title": "Regression",
+        "type": "object"
+      },
+      "RegressionOutcome": {
+        "properties": {
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/GateFailure"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricAggregate"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "verdict": {
+            "enum": [
+              "passed",
+              "failed",
+              "worse"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "failures",
+          "metrics",
+          "comparison"
+        ],
+        "title": "RegressionOutcome",
+        "type": "object"
+      },
+      "RegressionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline"
+          },
+          "kind": {
+            "enum": [
+              "agent",
+              "team"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "slug": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+            "title": "Slug",
+            "type": "string"
+          },
+          "tag": {
+            "pattern": "^[A-Za-z0-9._-]{1,100}$",
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "slug",
+          "tag"
+        ],
+        "title": "RegressionRequest",
         "type": "object"
       },
       "Result": {
@@ -1551,6 +1934,50 @@
         "summary": "By Agent"
       }
     },
+    "/v1/labels": {
+      "post": {
+        "description": "Etiqueta humana: la persona que atendió dice si la tarea se resolvió.",
+        "operationId": "label_v1_labels_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Label"
+      }
+    },
     "/v1/operations": {
       "get": {
         "operationId": "operations_v1_operations_get",
@@ -1599,6 +2026,111 @@
           }
         ],
         "summary": "Operations"
+      }
+    },
+    "/v1/regressions": {
+      "post": {
+        "description": "Encola la regresión de una carpeta exportada de la organización del token (contracts/03).",
+        "operationId": "regress_v1_regressions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegressionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Regression"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Regress"
+      }
+    },
+    "/v1/regressions/{rid}": {
+      "get": {
+        "operationId": "regression_v1_regressions__rid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "title": "Rid",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Regression"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Regression"
       }
     },
     "/v1/runs": {
