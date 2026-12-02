@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.agentforge.bitlink.com.co/evals/knowledge.schema.json",
+  "title": "knowledge/<kb>.yaml — fuente de conocimiento (agentforge.knowledge/v1)",
+  "description": "Nunca los documentos: sólo la huella del corpus y los parámetros del recuperador que cambian lo que el agente responde.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_version", "id", "slug", "name", "source_type", "corpus_sha256"],
+  "properties": {
+    "spec_version": {"const": "agentforge.knowledge/v1"},
+    "id": {"$ref": "common.schema.json#/$defs/uuid"},
+    "slug": {"$ref": "common.schema.json#/$defs/slug"},
+    "name": {"type": "string", "maxLength": 300},
+    "source_type": {"type": "string", "maxLength": 40},
+    "corpus_sha256": {"$ref": "common.schema.json#/$defs/sha256"},
+    "documents": {"type": "integer", "minimum": 0},
+    "chunks": {"type": "integer", "minimum": 0},
+    "embedding_model": {"type": ["string", "null"], "maxLength": 200},
+    "retrieval": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "hybrid_alpha": {"type": "number", "minimum": 0, "maximum": 1},
+        "default_min_score": {"type": "number"},
+        "top_k": {"type": "integer", "minimum": 1},
+        "max_pages_per_chunk": {"type": "integer", "minimum": 1}
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "Mesa de ayuda",
+  "description": "Un solo punto de contacto para soporte y facturación.",
+  "version": "3",
+  "capabilities": {"streaming": true},
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain"],
+  "skills": [
+    {"id": "soporte", "name": "Soporte técnico", "description": "Dudas de producto con cita del manual."},
+    {"id": "facturacion", "name": "Facturación", "description": "Estado de facturas y notas crédito."}
+  ]
+}

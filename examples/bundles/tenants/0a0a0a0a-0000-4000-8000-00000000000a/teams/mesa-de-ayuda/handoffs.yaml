@@ -1,0 +1,20 @@
+spec_version: agentforge.handoffs/v1
+# En AgentForge cada agente del equipo puede traspasar a cualquier otro
+# (handoff_to_agent, agents/tools.py); `when` son las condiciones del destino.
+edges:
+  - from: recepcion
+    to: soporte
+    when: Dudas de producto o fallas
+  - from: recepcion
+    to: facturacion
+    when: Facturas, pagos y notas crédito
+  - from: soporte
+    to: recepcion
+  - from: soporte
+    to: facturacion
+    when: Facturas, pagos y notas crédito
+  - from: facturacion
+    to: recepcion
+  - from: facturacion
+    to: soporte
+    when: Dudas de producto o fallas

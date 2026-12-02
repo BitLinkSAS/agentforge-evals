@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.agentforge.bitlink.com.co/evals/ejecutar-caso.schema.json",
+  "title": "POST /api/internal/evals/ejecutar-caso/ — evals pide a la API ejecutar un caso",
+  "description": "Autenticado con el token de servicio de propósito run (afe1.run.<org>.<mac>). La organización sale del token. La respuesta es una Evidence lista para POST /v1/runs?mode=regression.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case_id", "dataset_version", "config_hash", "turns", "simulate_effects"],
+      "oneOf": [{"required": ["agent_id"], "not": {"required": ["team_id"]}},
+                {"required": ["team_id"], "not": {"required": ["agent_id"]}}],
+      "properties": {
+        "agent_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "team_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "case_id": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+        "dataset_version": {"type": "string", "minLength": 1, "maxLength": 100},
+        "config_hash": {
+          "description": "Versión que evals cree estar evaluando. Si la configuración actual difiere, la API responde 409 version_mismatch en vez de evaluar otra cosa.",
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "turns": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"type": "string", "minLength": 1, "maxLength": 8000}},
+        "simulate_effects": {"const": true, "description": "Obligatorio: write/destructive nunca se ejecutan en regresión (I-5)."}
+      }
+    },
+    "response": {"$ref": "evidence.schema.json"},
+    "errors": {
+      "type": "object", "additionalProperties": false, "required": ["code"],
+      "properties": {"code": {"enum": ["version_mismatch", "unknown_agent", "invalid_request", "quota_exceeded", "run_failed"]},
+                     "current_config_hash": {"$ref": "common.schema.json#/$defs/sha256"}}
+    }
+  }
+}

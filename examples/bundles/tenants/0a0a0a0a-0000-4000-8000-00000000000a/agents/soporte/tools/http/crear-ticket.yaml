@@ -1,0 +1,19 @@
+spec_version: agentforge.tool.http/v1
+name: crear_ticket
+description: Abre un ticket en la mesa de ayuda del cliente.
+method: POST
+url: https://tickets.example.com/api/tickets
+parameters:
+  type: object
+  required: [asunto, detalle]
+  properties:
+    asunto: {type: string}
+    detalle: {type: string}
+headers:
+  X-Origen: agentforge
+auth:
+  scheme: bearer
+  credential:
+    secret_ref: agentforge://tool/crear_ticket
+effect: write
+requires_confirmation: true

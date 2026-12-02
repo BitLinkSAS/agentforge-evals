@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.agentforge.bitlink.com.co/evals/handoffs.schema.json",
+  "title": "handoffs.yaml — traspasos permitidos dentro del equipo (agentforge.handoffs/v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_version", "edges"],
+  "properties": {
+    "spec_version": {"const": "agentforge.handoffs/v1"},
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["from", "to"],
+        "properties": {
+          "from": {"$ref": "common.schema.json#/$defs/slug"},
+          "to": {"$ref": "common.schema.json#/$defs/slug"},
+          "when": {"type": "string", "maxLength": 2000}
+        }
+      }
+    }
+  }
+}

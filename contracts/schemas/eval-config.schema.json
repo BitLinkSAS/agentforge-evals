@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.agentforge.bitlink.com.co/evals/eval-config.schema.json",
+  "title": "evals/eval_config.yaml — perfil y umbrales de la carpeta (agentforge.evalconfig/v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_version", "profile"],
+  "properties": {
+    "spec_version": {"const": "agentforge.evalconfig/v1"},
+    "profile": {
+      "type": "object", "additionalProperties": false, "required": ["revision", "metrics"],
+      "properties": {
+        "revision": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+        "metrics": {"type": "array", "minItems": 1, "uniqueItems": true,
+                    "items": {"enum": ["retrieval", "trajectory", "causal", "task", "tools", "policy", "judge", "handoffs"]}},
+        "prohibited_tools": {"type": ["array", "null"], "items": {"type": "string"}}
+      }
+    },
+    "thresholds": {
+      "description": "Puntuación mínima por métrica (nombre del veredicto). Una regresión por debajo falla la puerta.",
+      "type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}
+    }
+  }
+}

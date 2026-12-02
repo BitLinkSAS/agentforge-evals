@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.agentforge.bitlink.com.co/evals/tool-mcp.schema.json",
+  "title": "tools/mcp.yaml — servidores MCP del agente (agentforge.tool.mcp/v1)",
+  "description": "Se fija la huella del esquema de cada herramienta: si el servidor la cambia, cambia la versión del agente.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_version", "servers"],
+  "properties": {
+    "spec_version": {"const": "agentforge.tool.mcp/v1"},
+    "servers": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "url", "transport", "tools"],
+        "properties": {
+          "id": {"$ref": "common.schema.json#/$defs/uuid"},
+          "name": {"type": "string", "maxLength": 200},
+          "url": {"type": "string", "format": "uri", "maxLength": 2000},
+          "transport": {"enum": ["streamable-http", "sse", "stdio"]},
+          "auth": {"anyOf": [{"type": "null"}, {"$ref": "common.schema.json#/$defs/secretRef"}]},
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["name", "effect", "input_schema_sha256"],
+              "properties": {
+                "name": {"type": "string", "maxLength": 128},
+                "effect": {"$ref": "common.schema.json#/$defs/effect"},
+                "input_schema_sha256": {"$ref": "common.schema.json#/$defs/sha256"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

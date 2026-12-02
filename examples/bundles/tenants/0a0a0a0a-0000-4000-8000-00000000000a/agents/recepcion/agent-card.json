@@ -1,0 +1,10 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "Recepción",
+  "description": "Entiende la necesidad y la dirige al especialista.",
+  "version": "3",
+  "capabilities": {},
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain"],
+  "skills": [{"id": "enrutar", "name": "Enrutar", "description": "Dirige la consulta al especialista."}]
+}

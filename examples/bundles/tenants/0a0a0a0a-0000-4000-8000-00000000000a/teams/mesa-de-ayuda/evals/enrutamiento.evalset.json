@@ -1,0 +1,12 @@
+{
+  "spec_version": "agentforge.evalset/v1",
+  "dataset_version": "enrutamiento-2026-12-01",
+  "meta": {"autor": "Equipo de operaciones del cliente", "material": "Casos reales anonimizados", "fecha": "2026-12-01"},
+  "casos": [
+    {"id": "ruta-factura", "question": "Quiero saber si ya pagué la factura FE-1001", "expected_path": ["recepcion", "facturacion"], "category": "enrutamiento"},
+    {"id": "ruta-soporte", "question": "La pantalla se queda en negro", "expected_path": ["recepcion", "soporte"], "category": "enrutamiento"},
+    {"id": "ruta-cobro-por-falla", "turns": ["El equipo no enciende", "Además me cobraron dos veces"],
+     "expected_path": ["recepcion", "soporte", "recepcion", "facturacion"], "category": "enrutamiento",
+     "notes": "Cada turno vuelve a entrar por recepción; sólo los saltos dentro de un turno son traspasos"}
+  ]
+}

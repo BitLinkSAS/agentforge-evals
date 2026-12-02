@@ -1,0 +1,28 @@
+spec_version: agentforge.agent/v1
+generated_from:
+  source: agentforge-api
+  exported_at: "2026-12-01T12:00:00Z"
+  agent_version: 3
+  api_release: ejemplo
+id: 1b1b1b1b-0000-4000-8000-000000000001
+organization_id: 0a0a0a0a-0000-4000-8000-00000000000a
+slug: recepcion
+name: Recepción
+description: Saluda, entiende la necesidad y traspasa al especialista.
+status: active
+language: es
+model:
+  provider: aimlapi
+  name: gpt-4o-mini-2024-07-18
+  temperature: 0.0
+  max_tokens: 300
+instructions:
+  path: AGENTS.md
+tools:
+  - name: handoff_to_agent
+    kind: handoff
+    effect: read
+knowledge: []
+channels:
+  - type: widget
+  - type: whatsapp

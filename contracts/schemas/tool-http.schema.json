@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.agentforge.bitlink.com.co/evals/tool-http.schema.json",
+  "title": "tools/http/<tool>.yaml — herramienta HTTP de un agente (agentforge.tool.http/v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_version", "name", "method", "url", "effect"],
+  "properties": {
+    "spec_version": {"const": "agentforge.tool.http/v1"},
+    "name": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "description": {"type": "string", "maxLength": 4000},
+    "method": {"enum": ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]},
+    "url": {"type": "string", "format": "uri-template", "maxLength": 2000},
+    "parameters": {"description": "JSON Schema de los argumentos que el modelo rellena.", "type": "object"},
+    "headers": {
+      "description": "Cabeceras fijas. Cualquier credencial va como secret_ref.",
+      "type": "object",
+      "propertyNames": {"not": {"pattern": "(?i)^(authorization|proxy-authorization|cookie|x-api-key)$"}},
+      "additionalProperties": {"anyOf": [{"type": "string", "maxLength": 500}, {"$ref": "common.schema.json#/$defs/secretRef"}]}
+    },
+    "auth": {
+      "anyOf": [
+        {"type": "null"},
+        {"type": "object", "additionalProperties": false, "required": ["scheme", "credential"],
+         "properties": {"scheme": {"enum": ["bearer", "basic", "header"]},
+                        "header_name": {"type": "string", "maxLength": 100},
+                        "credential": {"$ref": "common.schema.json#/$defs/secretRef"}}}
+      ]
+    },
+    "effect": {"$ref": "common.schema.json#/$defs/effect"},
+    "requires_confirmation": {"type": "boolean"}
+  }
+}

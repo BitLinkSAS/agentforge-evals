@@ -1,0 +1,13 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "Soporte técnico",
+  "description": "Resuelve dudas de producto con el manual y abre tickets.",
+  "version": "3",
+  "capabilities": {"streaming": true},
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain"],
+  "skills": [
+    {"id": "dudas-de-producto", "name": "Dudas de producto", "description": "Responde con cita del manual.", "tags": ["soporte"]},
+    {"id": "abrir-ticket", "name": "Abrir ticket", "description": "Abre un ticket con confirmación."}
+  ]
+}

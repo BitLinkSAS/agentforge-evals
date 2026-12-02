@@ -1,0 +1,9 @@
+{
+  "spec_version": "agentforge.lock/v1",
+  "kind": "agent",
+  "config_hash": "sha256:8ccff4d49d5e9a8c37edc96c965b88cec984ae7943e8f31f36f5495843a2e065",
+  "files": {
+    "AGENTS.md": "sha256:2febd9dfcdbbc64caee3be70e2307ee9110961817a88fb23f099557999f1b367"
+  },
+  "model_snapshot": null
+}

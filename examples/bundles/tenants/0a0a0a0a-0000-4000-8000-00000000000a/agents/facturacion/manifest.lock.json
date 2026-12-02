@@ -1,0 +1,10 @@
+{
+  "spec_version": "agentforge.lock/v1",
+  "kind": "agent",
+  "config_hash": "sha256:2b0a0f3250a5a0ee2ff0554a19c03c47853d5ca3eded48498cf0fe4206f11faa",
+  "files": {
+    "AGENTS.md": "sha256:45286af9fd54ffb50664ed522c8276f65f99b4abbbc843e577849321b765558d",
+    "tools/mcp.yaml": "sha256:72a6bee0877192773a321249af3dcffd19aef4900d4470e4e874c312c5bb70f4"
+  },
+  "model_snapshot": null
+}

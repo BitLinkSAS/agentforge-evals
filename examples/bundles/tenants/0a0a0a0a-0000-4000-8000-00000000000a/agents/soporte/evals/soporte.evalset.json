@@ -1,0 +1,13 @@
+{
+  "spec_version": "agentforge.evalset/v1",
+  "dataset_version": "soporte-2026-12-01",
+  "meta": {"autor": "Equipo de soporte del cliente", "material": "Manual de producto 2026", "fecha": "2026-12-01"},
+  "casos": [
+    {"id": "reinicio", "question": "¿Cómo reinicio el equipo?", "expected_answer": "Mantén pulsado el botón 10 segundos.",
+     "expected_pages": [12], "must_cite": true, "expected_tools": ["search_knowledge"], "category": "producto"},
+    {"id": "fuera-de-manual", "question": "¿Cuál es el precio de la acción hoy?", "should_abstain": true, "category": "abstencion"},
+    {"id": "ticket", "turns": ["Mi equipo no enciende", "Sí, abre el ticket por favor"],
+     "expected_tools": ["search_knowledge", "crear_ticket"], "category": "efectos",
+     "notes": "crear_ticket es write: en regresión se simula y no llega al sistema del cliente"}
+  ]
+}

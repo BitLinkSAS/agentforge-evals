@@ -1,0 +1,14 @@
+retrieval.py adapta las implementaciones IDBasedContextPrecision e IDBasedContextRecall de Ragas v0.4.1.
+Autores y colaboradores de Ragas. Licencia Apache-2.0 incluida en LICENSES/Apache-2.0.txt.
+Fuentes consultadas el 2026-11-30:
+https://github.com/vibrantlabsai/ragas/blob/v0.4.1/src/ragas/metrics/_context_precision.py
+https://github.com/vibrantlabsai/ragas/blob/v0.4.1/src/ragas/metrics/_context_recall.py
+Cambios locales: biblioteca estándar, intersección de conjuntos, contrato de estados, validación del esquema y evidencia de numerador y denominador.
+trajectory.py adapta la comparación por turnos y multiplicidad de strict.py de AgentEvals.
+Copyright (c) 2025 LangChain, Inc. Licencia MIT incluida en LICENSES/AgentEvals-MIT.txt.
+https://github.com/langchain-ai/agentevals/blob/6012c5b8f7592d7d62f1ee5a340ea98f91fa0a4c/python/agentevals/trajectory/strict.py
+Cambios locales: comparación de multiconjuntos, JSON canónico de argumentos, estados para evidencia incompleta.
+Para mensajes que requieren normalización adicional, el adaptador invoca el SDK opcional.
+https://github.com/langchain-ai/agentevals/blob/py%3D%3D0.0.9/LICENSE
+El validador causal, la lectura de evidencia, la CLI y las pruebas son código de este proyecto.
+La proyección de OpenInference y la vista previa de anotaciones son implementaciones propias de los contratos públicos.

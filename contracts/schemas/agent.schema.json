@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.agentforge.bitlink.com.co/evals/agent.schema.json",
+  "title": "agent.yaml — manifiesto de un agente (agentforge.agent/v1)",
+  "description": "Proyección de solo lectura de un agente de Django. La base sigue siendo la fuente de verdad; el prompt vive en AGENTS.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_version", "generated_from", "id", "organization_id", "slug", "name", "status", "model", "instructions", "tools", "knowledge"],
+  "properties": {
+    "spec_version": {"const": "agentforge.agent/v1"},
+    "generated_from": {"$ref": "common.schema.json#/$defs/generatedFrom"},
+    "id": {"$ref": "common.schema.json#/$defs/uuid"},
+    "organization_id": {"$ref": "common.schema.json#/$defs/uuid"},
+    "slug": {"$ref": "common.schema.json#/$defs/slug"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 200},
+    "description": {"type": "string", "maxLength": 2000},
+    "status": {"enum": ["active", "inactive", "draft", "training", "subscription_paused"]},
+    "language": {"type": "string", "maxLength": 16},
+    "template_slug": {"type": ["string", "null"], "maxLength": 100},
+    "model": {
+      "type": "object", "additionalProperties": false, "required": ["name"],
+      "properties": {
+        "provider": {"type": ["string", "null"], "maxLength": 60},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200},
+        "temperature": {"type": ["number", "null"], "minimum": 0, "maximum": 2},
+        "max_tokens": {"type": ["integer", "null"], "minimum": 1}
+      }
+    },
+    "instructions": {
+      "type": "object", "additionalProperties": false, "required": ["path"],
+      "properties": {"path": {"const": "AGENTS.md"}}
+    },
+    "behavior": {
+      "description": "Resto de AgentVersion.CAMPOS_DE_COMPORTAMIENTO excepto prompt y modelo. Abierto a campos nuevos de esa lista.",
+      "type": "object",
+      "properties": {
+        "user_prompt": {"type": ["string", "null"]},
+        "tone": {"type": ["string", "null"]},
+        "greeting": {"type": ["string", "null"]},
+        "fallback_message": {"type": ["string", "null"]},
+        "abstain_message": {"type": ["string", "null"]},
+        "end_conversation_message": {"type": ["string", "null"]},
+        "strict_grounding": {"type": "boolean"},
+        "max_verbatim_words": {"type": ["integer", "null"], "minimum": 0},
+        "response_policy": {"type": ["object", "null"]},
+        "text_only": {"type": "boolean"},
+        "agent_types": {"type": ["array", "null"]},
+        "enabled_system_tools": {"type": ["array", "null"], "items": {"type": "string"}},
+        "tool_grant_mode": {"enum": ["legacy", "explicit"]}
+      }
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "kind", "effect"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+          "kind": {"enum": ["system", "http", "mcp", "handoff", "workflow"]},
+          "effect": {"$ref": "common.schema.json#/$defs/effect"},
+          "requires_confirmation": {"type": "boolean"},
+          "ref": {"type": "string", "pattern": "^tools/(mcp\\.yaml|http/[a-z0-9-]+\\.yaml)$"}
+        },
+        "allOf": [{"if": {"properties": {"kind": {"enum": ["http", "mcp"]}}}, "then": {"required": ["ref"]}}]
+      }
+    },
+    "knowledge": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "slug", "ref"],
+        "properties": {
+          "id": {"$ref": "common.schema.json#/$defs/uuid"},
+          "slug": {"$ref": "common.schema.json#/$defs/slug"},
+          "ref": {"type": "string", "pattern": "^knowledge/[a-z0-9-]+\\.yaml$"}
+        }
+      }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "ref"],
+        "properties": {
+          "name": {"$ref": "common.schema.json#/$defs/slug"},
+          "ref": {"type": "string", "pattern": "^skills/[a-z0-9-]+/SKILL\\.md$"}
+        }
+      }
+    },
+    "channels": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["type"],
+        "properties": {"type": {"enum": ["widget", "api", "whatsapp", "telegram", "voice", "tiktok", "email", "other"]}}
+      }
+    }
+  }
+}

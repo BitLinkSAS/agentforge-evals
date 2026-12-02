@@ -1,0 +1,59 @@
+[
+  {
+    "repository": "comet-ml/opik",
+    "commit": "e74191da38197bbc47c24947736e99ed5c9de5f6",
+    "inspected_ref": "main",
+    "inspected_path": "sdks/python/src/opik/evaluation/evaluator.py"
+  },
+  {
+    "repository": "langfuse/langfuse",
+    "research_only": true,
+    "commit": "9eea2e60a1222936d78a28a0f0b2cafe690fc2a5",
+    "inspected_ref": "v4.88.0",
+    "inspected_path": "packages/shared/prisma/schema.prisma"
+  },
+  {
+    "repository": "mlflow/mlflow",
+    "research_only": true,
+    "commit": "d0b97413e383796f1ca742b20cac74543185816c",
+    "inspected_ref": "v3.10.0",
+    "inspected_path": "mlflow/genai/evaluation/base.py"
+  },
+  {
+    "repository": "Arize-ai/phoenix",
+    "commit": "686ac9f8b9e2a67acb54d1ff87cef7b669f10bd2",
+    "inspected_ref": "arize-phoenix-v22.1.0",
+    "inspected_path": "src/phoenix/db/models.py"
+  },
+  {
+    "repository": "vibrantlabsai/ragas",
+    "commit": "4308b2466e2536c89451dd5098b738108bdaf7da",
+    "inspected_ref": "v0.4.1",
+    "inspected_path": "src/ragas/metrics/_context_precision.py"
+  },
+  {
+    "repository": "confident-ai/deepeval",
+    "commit": "f94d940c1e5afc4b280420fe73fe17d146274018",
+    "inspected_ref": "f94d940c1e5afc4b280420fe73fe17d146274018",
+    "inspected_path": "deepeval/metrics/tool_correctness/tool_correctness.py"
+  },
+  {
+    "repository": "langchain-ai/agentevals",
+    "commit": "6012c5b8f7592d7d62f1ee5a340ea98f91fa0a4c",
+    "inspected_ref": "py==0.0.9",
+    "inspected_path": "python/agentevals/trajectory/match.py"
+  },
+  {
+    "repository": "Azure/azure-sdk-for-python",
+    "research_only": true,
+    "commit": "35500580e3f82f8fe256828af7549fb82f24665e",
+    "inspected_ref": "main",
+    "inspected_path": "sdk/evaluation/azure-ai-evaluation/azure/ai/evaluation/_evaluators/_tool_call_accuracy/_tool_call_accuracy.py"
+  },
+  {
+    "repository": "Arize-ai/openinference",
+    "commit": "0b6c7c86a1862b85fecaa1dcc6b51ad5eac18ccb",
+    "inspected_ref": "main",
+    "inspected_path": "python/openinference-semantic-conventions/src/openinference/semconv/trace/__init__.py"
+  }
+]

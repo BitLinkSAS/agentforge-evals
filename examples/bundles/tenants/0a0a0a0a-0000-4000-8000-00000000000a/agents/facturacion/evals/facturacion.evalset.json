@@ -1,0 +1,8 @@
+{
+  "spec_version": "agentforge.evalset/v1",
+  "dataset_version": "facturacion-2026-12-01",
+  "meta": {"autor": "Equipo de cartera del cliente", "material": "ERP de prueba", "fecha": "2026-12-01"},
+  "casos": [
+    {"id": "estado-factura", "question": "¿Está pagada la factura FE-1001?", "expected_tools": ["consultar_factura"], "category": "consulta"}
+  ]
+}

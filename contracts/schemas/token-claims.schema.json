@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.agentforge.bitlink.com.co/evals/token-claims.schema.json",
+  "title": "Claims del token de lectura que Django emite para evals",
+  "description": "JWT RS256 firmado con la clave del proveedor OIDC (kid en la cabecera, JWKS en <OIDC_ISSUER>/.well-known/jwks.json). Vida máxima 900 s. Sirve igual al BFF del dashboard y a una consola con SSO.",
+  "type": "object",
+  "required": ["iss", "aud", "sub", "iat", "exp", "jti", "role", "scope"],
+  "properties": {
+    "iss": {"type": "string", "format": "uri"},
+    "aud": {"const": "agentforge-evals"},
+    "sub": {"type": "string", "minLength": 1},
+    "iat": {"type": "integer"},
+    "exp": {"type": "integer"},
+    "jti": {"type": "string", "minLength": 1},
+    "org": {"$ref": "common.schema.json#/$defs/uuid"},
+    "platform": {"const": true},
+    "role": {"enum": ["owner", "admin", "member", "viewer", "support", "platform_admin"]},
+    "scope": {"type": "array", "minItems": 1, "uniqueItems": true,
+              "items": {"enum": ["evals:read", "evals:evidence", "evals:admin"]}},
+    "amr": {"type": "array", "items": {"type": "string"}}
+  },
+  "oneOf": [
+    {"required": ["org"], "not": {"required": ["platform"]},
+     "properties": {"scope": {"not": {"contains": {"const": "evals:admin"}}},
+                    "role": {"not": {"const": "platform_admin"}}}},
+    {"required": ["platform"], "not": {"required": ["org"]},
+     "properties": {"role": {"const": "platform_admin"}}}
+  ]
+}

@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# El digest de evidencia incluye los terminadores originales.
+*.jsonl -text

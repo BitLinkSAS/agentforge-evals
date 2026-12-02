@@ -1,0 +1,11 @@
+{
+  "spec_version": "agentforge.lock/v1",
+  "kind": "agent",
+  "config_hash": "sha256:ce1546bed5fe3362bd1ece2b6f23b7daaca5863294e22e47626cf4d922c1ffad",
+  "files": {
+    "AGENTS.md": "sha256:b8b870e7591fabd7f11193bde8fb89c0f9dc52642720a20b90110a6a4491a55b",
+    "knowledge/manual-de-producto.yaml": "sha256:75a2490f6946c59b45c8af2730435eb874dc43d2b337c26928ebf62f7b3166de",
+    "tools/http/crear-ticket.yaml": "sha256:c32d24578220b6c83ad17a82988aac51280dedeeac9eb5117e71b7410e6bea27"
+  },
+  "model_snapshot": null
+}

@@ -1,0 +1,36 @@
+spec_version: agentforge.agent/v1
+generated_from:
+  source: agentforge-api
+  exported_at: "2026-12-01T12:00:00Z"
+  agent_version: 3
+  api_release: ejemplo
+id: 1b1b1b1b-0000-4000-8000-000000000003
+organization_id: 0a0a0a0a-0000-4000-8000-00000000000a
+slug: facturacion
+name: Facturación
+description: Consulta facturas y tramita notas crédito.
+status: active
+language: es
+model:
+  provider: aimlapi
+  name: gpt-4o-mini-2024-07-18
+  temperature: 0.0
+  max_tokens: 600
+instructions:
+  path: AGENTS.md
+behavior:
+  strict_grounding: false
+  tool_grant_mode: explicit
+tools:
+  - name: consultar_factura
+    kind: mcp
+    effect: read
+    ref: tools/mcp.yaml
+  - name: emitir_nota_credito
+    kind: mcp
+    effect: destructive
+    requires_confirmation: true
+    ref: tools/mcp.yaml
+knowledge: []
+channels:
+  - type: widget

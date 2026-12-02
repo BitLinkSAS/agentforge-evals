@@ -1,0 +1,47 @@
+spec_version: agentforge.agent/v1
+generated_from:
+  source: agentforge-api
+  exported_at: "2026-12-01T12:00:00Z"
+  agent_version: 3
+  api_release: ejemplo
+id: 1b1b1b1b-0000-4000-8000-000000000002
+organization_id: 0a0a0a0a-0000-4000-8000-00000000000a
+slug: soporte
+name: Soporte técnico
+description: Resuelve dudas de producto con el manual y abre tickets.
+status: active
+language: es
+model:
+  provider: aimlapi
+  name: gpt-4o-mini-2024-07-18
+  temperature: 0.2
+  max_tokens: 800
+instructions:
+  path: AGENTS.md
+behavior:
+  tone: profesional
+  greeting: Hola, soy el asistente de soporte.
+  fallback_message: No tengo esa información.
+  abstain_message: No encuentro eso en el manual; te paso con una persona.
+  strict_grounding: true
+  max_verbatim_words: 40
+  tool_grant_mode: explicit
+tools:
+  - name: search_knowledge
+    kind: system
+    effect: read
+  - name: crear_ticket
+    kind: http
+    effect: write
+    requires_confirmation: true
+    ref: tools/http/crear-ticket.yaml
+  - name: handoff_to_agent
+    kind: handoff
+    effect: read
+knowledge:
+  - id: 3d3d3d3d-0000-4000-8000-000000000001
+    slug: manual-de-producto
+    ref: knowledge/manual-de-producto.yaml
+channels:
+  - type: widget
+  - type: whatsapp

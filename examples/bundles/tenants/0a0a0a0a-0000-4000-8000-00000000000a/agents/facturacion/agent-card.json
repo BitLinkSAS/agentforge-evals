@@ -1,0 +1,10 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "Facturación",
+  "description": "Consulta facturas y tramita notas crédito.",
+  "version": "3",
+  "capabilities": {},
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain"],
+  "skills": [{"id": "consultar-factura", "name": "Consultar factura", "description": "Estado de una factura por número."}]
+}

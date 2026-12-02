@@ -1,0 +1,56 @@
+[
+  {
+    "nombre": "mínimo: claves ordenadas y sin espacios",
+    "material": {
+      "kind": "agent",
+      "manifest": {
+        "slug": "a",
+        "id": "x"
+      },
+      "files": {}
+    },
+    "canonico": "{\"files\":{},\"kind\":\"agent\",\"manifest\":{\"id\":\"x\",\"slug\":\"a\"}}",
+    "config_hash": "sha256:aa5539f4a1d5d482f85ecbb23b1dae1755973a19d785b6a1a8a6fb2808ed94b4"
+  },
+  {
+    "nombre": "UTF-8 sin escapar, anidado, booleanos y null; el orden de las listas se conserva",
+    "material": {
+      "kind": "agent",
+      "manifest": {
+        "z": {
+          "y": 1,
+          "x": [
+            true,
+            false,
+            null
+          ]
+        },
+        "tags": [
+          "b",
+          "a"
+        ],
+        "name": "Recepción ñandú"
+      },
+      "files": {
+        "AGENTS.md": "sha256:00"
+      }
+    },
+    "canonico": "{\"files\":{\"AGENTS.md\":\"sha256:00\"},\"kind\":\"agent\",\"manifest\":{\"name\":\"Recepción ñandú\",\"tags\":[\"b\",\"a\"],\"z\":{\"x\":[true,false,null],\"y\":1}}}",
+    "config_hash": "sha256:06ec1becbe13ce67e8e119f4a4b5aec3198f42758b1e422d75be5315eff255f5"
+  },
+  {
+    "nombre": "números: 0.2 como decimal más corto, enteros sin punto",
+    "material": {
+      "kind": "team",
+      "manifest": {
+        "vacío": "",
+        "tokens": 800,
+        "temperature": 0.2,
+        "max": 2
+      },
+      "files": {}
+    },
+    "canonico": "{\"files\":{},\"kind\":\"team\",\"manifest\":{\"max\":2,\"temperature\":0.2,\"tokens\":800,\"vacío\":\"\"}}",
+    "config_hash": "sha256:d876caa2d4eeb1c8dc2572d8fb1de707d714c9bf9bc6a9e23ec12577a2030d85"
+  }
+]

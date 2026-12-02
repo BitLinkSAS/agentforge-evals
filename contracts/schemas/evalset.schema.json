@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.agentforge.bitlink.com.co/evals/evalset.schema.json",
+  "title": "evals/<nombre>.evalset.json — conjunto de casos (agentforge.evalset/v1)",
+  "description": "Superconjunto estricto del conjunto dorado de agentforge-api (agents/evaluation/schema.py): todo lo que exporta export_golden_set es válido aquí. Añade turns (multiturno) y expected_path (equipos).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["casos"],
+  "properties": {
+    "spec_version": {"const": "agentforge.evalset/v1"},
+    "dataset_version": {
+      "description": "Si falta, evals usa la huella sha256 del archivo con finales de línea LF.",
+      "type": "string", "minLength": 1, "maxLength": 100
+    },
+    "meta": {
+      "type": "object", "additionalProperties": false,
+      "properties": {"autor": {"type": "string"}, "material": {"type": "string"}, "fecha": {"type": "string"}}
+    },
+    "casos": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/case"}}
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [{"required": ["question"]}, {"required": ["turns"]}],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+        "question": {"type": "string", "minLength": 1},
+        "turns": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "expected_answer": {"type": "string"},
+        "expected_pages": {"type": "array", "items": {"type": ["integer", "string"]}},
+        "expected_tools": {"type": "array", "items": {"type": "string"}},
+        "expected_effect": {
+          "type": ["object", "null"], "additionalProperties": false, "required": ["type"],
+          "properties": {"type": {"enum": ["lead", "order", "study_activity"]}, "tool": {"type": "string"},
+                         "activity_type": {"type": "string"}, "fields": {"type": "object"}}
+        },
+        "should_abstain": {"type": "boolean"},
+        "must_cite": {"type": "boolean"},
+        "category": {"type": "string"},
+        "notes": {"type": "string"},
+        "expected_path": {
+          "description": "Sólo en equipos: slugs de los agentes por los que debe pasar el caso, en orden.",
+          "type": "array", "minItems": 1, "items": {"$ref": "common.schema.json#/$defs/slug"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+spec_version: agentforge.evalconfig/v1
+profile:
+  revision: soporte-v1
+  metrics: [retrieval, tools, policy, task]
+  prohibited_tools: [emitir_nota_credito]
+thresholds:
+  tool_call_success_rate: 0.95
+  permitted_tool_calls: 1.0

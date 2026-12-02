@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.agentforge.bitlink.com.co/evals/common.schema.json",
+  "title": "Definiciones compartidas de los contratos de evaluación",
+  "$defs": {
+    "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "slug": {
+      "description": "Nombre de carpeta: minúsculas, dígitos y guiones. Estable aunque el agente cambie de nombre visible.",
+      "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$"
+    },
+    "sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "effect": {
+      "description": "Lo que la herramienta puede cambiar fuera del agente. write y destructive se simulan en regresión (I-5).",
+      "enum": ["read", "write", "destructive"]
+    },
+    "secretRef": {
+      "description": "Referencia a un secreto que resuelve quien ejecuta. Nunca el valor.",
+      "type": "object", "additionalProperties": false, "required": ["secret_ref"],
+      "properties": {"secret_ref": {"type": "string", "pattern": "^(env|vault|agentforge)://[A-Za-z0-9_./:-]{1,200}$"}}
+    },
+    "generatedFrom": {
+      "description": "Procedencia de la exportación. No forma parte de config_hash.",
+      "type": "object", "additionalProperties": false, "required": ["source", "exported_at"],
+      "properties": {
+        "source": {"const": "agentforge-api"},
+        "exported_at": {"type": "string", "format": "date-time"},
+        "agent_version": {"type": ["integer", "null"], "minimum": 1},
+        "api_release": {"type": ["string", "null"], "maxLength": 80}
+      }
+    }
+  }
+}

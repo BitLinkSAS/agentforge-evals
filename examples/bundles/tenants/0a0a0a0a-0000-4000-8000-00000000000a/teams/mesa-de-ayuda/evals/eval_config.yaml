@@ -1,0 +1,8 @@
+spec_version: agentforge.evalconfig/v1
+profile:
+  revision: mesa-v1
+  metrics: [handoffs, tools, policy]
+  prohibited_tools: []
+thresholds:
+  handoff_path_match: 0.9
+  handoff_edges_valid: 1.0

@@ -1,0 +1,14 @@
+spec_version: agentforge.knowledge/v1
+id: 3d3d3d3d-0000-4000-8000-000000000001
+slug: manual-de-producto
+name: Manual de producto 2026
+source_type: pdf
+corpus_sha256: sha256:5f2b0e1c9a7d4b3e8f6a1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f
+documents: 1
+chunks: 214
+embedding_model: text-embedding-3-small
+retrieval:
+  hybrid_alpha: 0.5
+  default_min_score: 0.35
+  top_k: 6
+  max_pages_per_chunk: 2

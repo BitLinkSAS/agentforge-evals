@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.agentforge.bitlink.com.co/evals/team.schema.json",
+  "title": "team.yaml — equipo multiagente (agentforge.team/v1)",
+  "description": "Proyección de AgentTeam. Los miembros se referencian por carpeta y versión fijada; nunca se copian.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_version", "generated_from", "id", "organization_id", "slug", "name", "supervisor", "members", "max_handoffs_per_conversation"],
+  "properties": {
+    "spec_version": {"const": "agentforge.team/v1"},
+    "generated_from": {"$ref": "common.schema.json#/$defs/generatedFrom"},
+    "id": {"$ref": "common.schema.json#/$defs/uuid"},
+    "organization_id": {"$ref": "common.schema.json#/$defs/uuid"},
+    "slug": {"$ref": "common.schema.json#/$defs/slug"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 200},
+    "description": {"type": "string", "maxLength": 2000},
+    "max_handoffs_per_conversation": {"type": "integer", "minimum": 0},
+    "supervisor": {"$ref": "#/$defs/member"},
+    "members": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/member"}}
+  },
+  "$defs": {
+    "member": {
+      "type": "object", "additionalProperties": false, "required": ["agent_id", "slug", "config_path", "config_hash"],
+      "properties": {
+        "agent_id": {"$ref": "common.schema.json#/$defs/uuid"},
+        "slug": {"$ref": "common.schema.json#/$defs/slug"},
+        "role": {"type": "string", "maxLength": 200},
+        "order": {"type": "integer", "minimum": 0},
+        "handoff_conditions": {"type": ["string", "array", "object", "null"]},
+        "config_path": {"type": "string", "pattern": "^(\\.\\./)+[A-Za-z0-9._/-]+$"},
+        "config_hash": {"$ref": "common.schema.json#/$defs/sha256"}
+      }
+    }
+  }
+}

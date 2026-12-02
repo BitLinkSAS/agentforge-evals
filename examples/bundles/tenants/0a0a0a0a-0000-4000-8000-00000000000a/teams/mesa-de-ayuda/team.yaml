@@ -1,0 +1,34 @@
+spec_version: agentforge.team/v1
+generated_from:
+  source: agentforge-api
+  exported_at: '2026-12-01T12:00:00Z'
+  agent_version: 3
+  api_release: ejemplo
+id: 2c2c2c2c-0000-4000-8000-000000000001
+organization_id: 0a0a0a0a-0000-4000-8000-00000000000a
+slug: mesa-de-ayuda
+name: Mesa de ayuda
+description: Recepción enruta a soporte o facturación.
+max_handoffs_per_conversation: 2
+supervisor:
+  agent_id: 1b1b1b1b-0000-4000-8000-000000000001
+  slug: recepcion
+  role: supervisor
+  order: 0
+  config_path: ../../agents/recepcion
+  config_hash: sha256:8ccff4d49d5e9a8c37edc96c965b88cec984ae7943e8f31f36f5495843a2e065
+members:
+- agent_id: 1b1b1b1b-0000-4000-8000-000000000002
+  slug: soporte
+  role: Soporte técnico
+  order: 1
+  handoff_conditions: Dudas de producto o fallas
+  config_path: ../../agents/soporte
+  config_hash: sha256:ce1546bed5fe3362bd1ece2b6f23b7daaca5863294e22e47626cf4d922c1ffad
+- agent_id: 1b1b1b1b-0000-4000-8000-000000000003
+  slug: facturacion
+  role: Facturación
+  order: 2
+  handoff_conditions: Facturas, pagos y notas crédito
+  config_path: ../../agents/facturacion
+  config_hash: sha256:2b0a0f3250a5a0ee2ff0554a19c03c47853d5ca3eded48498cf0fe4206f11faa

@@ -1,0 +1,13 @@
+{
+  "spec_version": "agentforge.lock/v1",
+  "kind": "team",
+  "config_hash": "sha256:3480124af08abcb25d0ece0d0d53558433cae5d8e85b6d25c31cf27c809cc76a",
+  "files": {
+    "handoffs.yaml": "sha256:2eeeb7c56758064a4faa17fc4650bf5692617ecc1b4af22070dfab7e9ba8128e"
+  },
+  "members": {
+    "1b1b1b1b-0000-4000-8000-000000000001": "sha256:8ccff4d49d5e9a8c37edc96c965b88cec984ae7943e8f31f36f5495843a2e065",
+    "1b1b1b1b-0000-4000-8000-000000000002": "sha256:ce1546bed5fe3362bd1ece2b6f23b7daaca5863294e22e47626cf4d922c1ffad",
+    "1b1b1b1b-0000-4000-8000-000000000003": "sha256:2b0a0f3250a5a0ee2ff0554a19c03c47853d5ca3eded48498cf0fe4206f11faa"
+  }
+}

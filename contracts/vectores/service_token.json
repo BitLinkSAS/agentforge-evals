@@ -1,0 +1,20 @@
+[
+  {
+    "seed": "semilla-de-prueba-con-longitud-suficiente-0123456789",
+    "purpose": "ingest",
+    "org": "0a0a0a0a-0000-4000-8000-00000000000a",
+    "token": "afe1.ingest.0a0a0a0a-0000-4000-8000-00000000000a.dJ7Kcqb2u8Z4M9ItoIgGuIebghmNfZaDx0xDJPAofgY"
+  },
+  {
+    "seed": "semilla-de-prueba-con-longitud-suficiente-0123456789",
+    "purpose": "run",
+    "org": "0a0a0a0a-0000-4000-8000-00000000000a",
+    "token": "afe1.run.0a0a0a0a-0000-4000-8000-00000000000a.cH1lR40bmaC8xcXcPkt9gd04nOEudnlzcEP3sOmUx5U"
+  },
+  {
+    "seed": "otra-semilla-ñandú-con-longitud-suficiente-987654",
+    "purpose": "ingest",
+    "org": "0b0b0b0b-0000-4000-8000-00000000000b",
+    "token": "afe1.ingest.0b0b0b0b-0000-4000-8000-00000000000b.53u1rCj-3ZD4u7hq-Xkl5dqQDasgznq0TWlDtfd4BLQ"
+  }
+]
