@@ -145,6 +145,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgentCounts */
+        AgentCounts: {
+            /** Agent Id */
+            agent_id: string | null;
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["MetricAggregate"];
+            };
+            /** Total */
+            total: number;
+        };
+        /** DailyCounts */
+        DailyCounts: {
+            /** Day */
+            day: string;
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["MetricAggregate"];
+            };
+            /** Total */
+            total: number;
+        };
         /** Detail */
         Detail: {
             /** Consumption */
@@ -315,6 +337,13 @@ export interface components {
              */
             status: "queued" | "running" | "done" | "error";
         };
+        /** MetricAggregate */
+        MetricAggregate: {
+            /** Mean */
+            mean: number | null;
+            /** Scored */
+            scored: number;
+        };
         /** Page */
         Page: {
             /** Items */
@@ -327,6 +356,7 @@ export interface components {
             /**
              * Metrics
              * @default [
+             *       "grounding",
              *       "retrieval",
              *       "trajectory",
              *       "causal",
@@ -335,7 +365,7 @@ export interface components {
              *       "policy"
              *     ]
              */
-            metrics: ("retrieval" | "trajectory" | "causal" | "task" | "tools" | "policy" | "judge" | "handoffs")[];
+            metrics: ("retrieval" | "trajectory" | "causal" | "task" | "tools" | "policy" | "judge" | "handoffs" | "grounding")[];
             /** Prohibited Tools */
             prohibited_tools?: string[] | null;
             /** References */
@@ -445,6 +475,8 @@ export interface components {
         };
         /** Summary */
         Summary: {
+            /** By Agent */
+            by_agent: components["schemas"]["AgentCounts"][];
             /** By Version */
             by_version: components["schemas"]["VersionCounts"][];
             /** Cost Known */
@@ -455,12 +487,18 @@ export interface components {
             cost_usd: number | null;
             /** Critical */
             critical: number;
+            /** Daily */
+            daily: components["schemas"]["DailyCounts"][];
             /** Estimated Cost Runs */
             estimated_cost_runs: number;
             /** Evaluated */
             evaluated: number;
             /** Latency Count */
             latency_count: number;
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["MetricAggregate"];
+            };
             /** P50 Ms */
             p50_ms: number | null;
             /** P95 Ms */

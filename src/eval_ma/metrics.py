@@ -2,6 +2,7 @@
 import json
 from dataclasses import asdict
 from .causality import score_causal_path
+from .grounding import score_grounding
 from .handoffs import score_handoffs
 from .contracts import Evidence, Profile
 from .evidence import Record, State, Verdict
@@ -66,6 +67,7 @@ def evaluate_record(raw, profile: Profile, judge_config=None):
         "policy": lambda: [tools_metric(row, profile.prohibited_tools, policy=True)],
         "trajectory": lambda: [score_tool_sequence(Record(json.dumps(row).encode()))],
         "handoffs": lambda: score_handoffs(row),
+        "grounding": lambda: score_grounding(row),
     }
     results, usage = [], None
     for name in profile.metrics:

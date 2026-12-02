@@ -53,4 +53,26 @@ def summary(db, where, args):
     row["by_version"] = [dict(r) for r in db.execute("""SELECT r.application_version version,
         count(*) total, count(r.task_verified) verified, count(*) FILTER(WHERE r.task_verified=1) resolved,
         count(r.critical_incident) safety_reviewed, count(*) FILTER(WHERE r.critical_incident=1) critical"""+base+" GROUP BY 1 ORDER BY total DESC, version",args)]
+    row["metrics"], por_agente, por_dia = _scores(db, latest, where, args)
+    row["by_agent"] = [{"agent_id": a, "total": t, "metrics": por_agente.get(a, {})} for a, t in db.execute(
+        "SELECT r.agent_id, count(*)"+base+" GROUP BY 1 ORDER BY 2 DESC, 1", args)]
+    row["daily"] = [{"day": d, "total": t, "metrics": por_dia.get(d, {})} for d, t in db.execute(
+        "SELECT substr(r.recorded_at,1,10), count(*)"+base+" GROUP BY 1 ORDER BY 1", args)]
     return row
+
+
+def _scores(db, latest, where, args):
+    """Media y denominador de cada métrica: global, por agente y por día, en una pasada."""
+    total, por_agente, por_dia = {}, {}, {}
+    for agente, dia, metrica, puntuadas, media in db.execute("""SELECT r.agent_id, substr(r.recorded_at,1,10),
+          json_extract(v.value,'$.metric'), count(*), avg(json_extract(v.value,'$.score'))
+          FROM runs r """+latest+""" JOIN json_each(j.results) v
+          WHERE """+where+""" AND json_extract(v.value,'$.state')='scored' GROUP BY 1,2,3""", args):
+        for destino in (total, por_agente.setdefault(agente, {}), por_dia.setdefault(dia, {})):
+            previo = destino.get(metrica, {"scored": 0, "sum": 0.0})
+            destino[metrica] = {"scored": previo["scored"] + puntuadas, "sum": previo["sum"] + media * puntuadas}
+
+    def cerrar(grupo):
+        return {m: {"scored": v["scored"], "mean": v["sum"] / v["scored"]} for m, v in sorted(grupo.items())}
+    return (cerrar(total), {a: cerrar(g) for a, g in por_agente.items()},
+            {d: cerrar(g) for d, g in por_dia.items()})

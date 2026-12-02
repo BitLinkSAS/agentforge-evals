@@ -6,7 +6,7 @@ Mode = Literal["historical", "production", "regression"]
 Amount = Annotated[FiniteFloat, Field(ge=0)]
 Count = Annotated[int, Field(ge=0, strict=True)]
 Identifier = Annotated[str, Field(min_length=1, max_length=256)]
-Metric = Literal["retrieval", "trajectory", "causal", "task", "tools", "policy", "judge", "handoffs"]
+Metric = Literal["retrieval", "trajectory", "causal", "task", "tools", "policy", "judge", "handoffs", "grounding"]
 
 
 class Usage(BaseModel):
@@ -73,7 +73,7 @@ class Evidence(BaseModel):
 
 class Profile(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
-    metrics: tuple[Metric, ...] = ("retrieval", "trajectory", "causal", "task", "tools", "policy")
+    metrics: tuple[Metric, ...] = ("grounding", "retrieval", "trajectory", "causal", "task", "tools", "policy")
     prohibited_tools: tuple[Identifier, ...] | None = None
     revision: Identifier = "baseline-v1"
     # expected_path, handoff_edges, agent_slugs y max_handoffs los aporta la carpeta del equipo (bundles.Team).
@@ -147,6 +147,24 @@ class VersionCounts(BaseModel):
     safety_reviewed: int
 
 
+class MetricAggregate(BaseModel):
+    # Sólo lo puntuado: un estado sin puntuación no entra ni en la media ni en el denominador.
+    scored: int
+    mean: float | None
+
+
+class AgentCounts(BaseModel):
+    agent_id: str | None
+    total: int
+    metrics: dict[str, MetricAggregate]
+
+
+class DailyCounts(BaseModel):
+    day: str
+    total: int
+    metrics: dict[str, MetricAggregate]
+
+
 class Summary(BaseModel):
     total: int
     evaluated: int
@@ -163,3 +181,8 @@ class Summary(BaseModel):
     estimated_cost_runs: int
     verdict_states: dict[str,int]
     by_version: list[VersionCounts]
+    # Media por métrica de la evaluación más reciente de cada ejecución.
+    metrics: dict[str, MetricAggregate]
+    by_agent: list[AgentCounts]
+    # Por día UTC de recepción, en orden.
+    daily: list[DailyCounts]
