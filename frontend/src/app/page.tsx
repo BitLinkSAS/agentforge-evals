@@ -36,7 +36,44 @@ function Trace({data}: {data: Detail}) {
   </section>;
 }
 
-export default function Dashboard() {
+type Usuario = {name?: string; email?: string};
+type Acceso = {modo: "local"} | {modo: "oidc"; usuario?: Usuario};
+const avisos: Record<string,string> = {caducado:"El intento de inicio de sesión caducó. Vuelve a intentarlo.",
+  cancelado:"Se canceló el inicio de sesión.", no_es_plataforma:"Esta consola es sólo para el equipo de plataforma de AgentForge.",
+  falta_segundo_factor:"Para entrar necesitas el segundo factor activo en tu cuenta de AgentForge.",
+  sesion_vencida:"Tu sesión terminó.", salida:"Cerraste la sesión."};
+
+// Publicada (modo oidc), la consola sólo se ve con una sesión de plataforma; en
+// la validación local (modo local) se abre directamente, como siempre.
+export default function Consola() {
+  const [acceso,setAcceso] = useState<Acceso|null>(null);
+  useEffect(()=>{
+    fetch("/api/auth/session",{cache:"no-store"}).then(async r=>{
+      if (r.status===401) { setAcceso({modo:"oidc"}); return; }
+      const d = await r.json().catch(()=>({}));
+      setAcceso(d?.modo==="oidc" && d.usuario ? {modo:"oidc",usuario:d.usuario} : {modo:"local"});
+    }).catch(()=>setAcceso({modo:"local"}));
+  },[]);
+  if (!acceso) return <div className="shell"><main><p role="status">Comprobando la sesión…</p></main></div>;
+  if (acceso.modo==="oidc" && !acceso.usuario) return <Entrada/>;
+  return <Dashboard usuario={acceso.modo==="oidc" ? acceso.usuario : undefined}/>;
+}
+
+function Entrada() {
+  const [aviso,setAviso] = useState("");
+  useEffect(()=>{
+    const motivo = new URLSearchParams(window.location.search).get("acceso");
+    if (motivo) setAviso(avisos[motivo] ?? "No se pudo iniciar sesión. Inténtalo de nuevo.");
+  },[]);
+  return <div className="shell"><header><div className="brand">Bitlink <span>/</span> <strong>Evaluaciones</strong></div></header>
+    <main><section className="panel"><h1>Calidad de los agentes</h1>
+      <p>Consola del equipo de plataforma: la calidad de los agentes de todas las organizaciones, sólo lectura.</p>
+      {aviso && <p role="status">{aviso}</p>}
+      <p><a className="button" href="/api/auth/login">Entrar con mi cuenta de AgentForge</a></p>
+      <small>Te pedirá la contraseña y el segundo factor, aunque ya tengas el panel abierto.</small></section></main></div>;
+}
+
+function Dashboard({usuario}: {usuario?: Usuario}) {
   const [mode,setMode] = useState(""), [period,setPeriod] = useState(""), [version,setVersion] = useState("");
   const [agent,setAgent] = useState("");
   const [focus,setFocus] = useState(""), [dark,setDark] = useState(false), [epoch,refresh] = useState(0);
@@ -74,7 +111,9 @@ export default function Dashboard() {
   const s = data?.s;
   return <div className={dark?"shell dark":"shell"}>
     <header><div className="brand">Bitlink <span>/</span> <strong>Evaluaciones</strong></div>
-      <button onClick={()=>{setDark(!dark);localStorage.setItem("bitlink-theme",dark?"light":"dark");}}>Tema {dark?"claro":"oscuro"}</button></header>
+      <div className="cuenta">{usuario && <><span>{usuario.name || usuario.email}</span>
+        <form method="post" action="/api/auth/logout"><button type="submit">Salir</button></form></>}
+      <button onClick={()=>{setDark(!dark);localStorage.setItem("bitlink-theme",dark?"light":"dark");}}>Tema {dark?"claro":"oscuro"}</button></div></header>
     <main><nav aria-label="Vistas"><button className={selected===null?"active":""} onClick={()=>setSelected(null)}>Resumen operativo</button>
       <a href="#registro">Registro de ejecuciones</a><a href="/observabilidad">Observabilidad (demo)</a></nav>
     <div className="sectionHead"><div><h1>Calidad de los agentes</h1><p>Resultados y cobertura de las ejecuciones recibidas.</p></div>

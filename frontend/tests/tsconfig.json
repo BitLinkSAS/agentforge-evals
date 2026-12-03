@@ -8,6 +8,6 @@
     "noEmit": false,
     "incremental": false
   },
-  "include": ["../src/app/page.tsx"],
+  "include": ["../src/app/page.tsx", "../src/lib/servidor/*.ts"],
   "exclude": ["../node_modules", "../build"]
 }
