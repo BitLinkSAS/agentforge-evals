@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api, type Detail, type Page, type Summary } from "../lib/api";
+import { ruta } from "../lib/base";
 
 const fmt = (n: number | null, digits = 0) => n == null ? "—" : n.toLocaleString("es-CO", {maximumFractionDigits: digits});
 const modeNames = {historical:"Histórico", production:"Producción", regression:"Regresión"};
@@ -20,7 +21,7 @@ function Trace({data}: {data: Detail}) {
   useEffect(()=>{heading.current?.focus();},[data.run.id]);
   return <section aria-label="Detalle técnico" className="panel">
     <div className="sectionHead"><div><small>Evidencia de ejecución</small><h2 tabIndex={-1} ref={heading}>{data.run.run_id}</h2></div>
-    <a href={"/api/evaluations/runs/"+data.run.id+"/evidence"} download>Descargar original</a></div>
+    <a href={ruta("/api/evaluations/runs/"+data.run.id+"/evidence")} download>Descargar original</a></div>
     <div className="meta"><span>{modeNames[data.run.mode]}</span><span>{data.run.agent_id ?? "Agente sin identificar"}</span>
     <span>{fmt(data.run.duration_ms,1)} ms</span></div>
     <p className="digest">SHA-256 <code>{data.run.sha256}</code></p>
@@ -48,7 +49,7 @@ const avisos: Record<string,string> = {caducado:"El intento de inicio de sesión
 export default function Consola() {
   const [acceso,setAcceso] = useState<Acceso|null>(null);
   useEffect(()=>{
-    fetch("/api/auth/session",{cache:"no-store"}).then(async r=>{
+    fetch(ruta("/api/auth/session"),{cache:"no-store"}).then(async r=>{
       if (r.status===401) { setAcceso({modo:"oidc"}); return; }
       const d = await r.json().catch(()=>({}));
       setAcceso(d?.modo==="oidc" && d.usuario ? {modo:"oidc",usuario:d.usuario} : {modo:"local"});
@@ -69,7 +70,7 @@ function Entrada() {
     <main><section className="panel"><h1>Calidad de los agentes</h1>
       <p>Consola del equipo de plataforma: la calidad de los agentes de todas las organizaciones, sólo lectura.</p>
       {aviso && <p role="status">{aviso}</p>}
-      <p><a className="button" href="/api/auth/login">Entrar con mi cuenta de AgentForge</a></p>
+      <p><a className="button" href={ruta("/api/auth/login")}>Entrar con mi cuenta de AgentForge</a></p>
       <small>Te pedirá la contraseña y el segundo factor, aunque ya tengas el panel abierto.</small></section></main></div>;
 }
 
@@ -112,10 +113,10 @@ function Dashboard({usuario}: {usuario?: Usuario}) {
   return <div className={dark?"shell dark":"shell"}>
     <header><div className="brand">Bitlink <span>/</span> <strong>Evaluaciones</strong></div>
       <div className="cuenta">{usuario && <><span>{usuario.name || usuario.email}</span>
-        <form method="post" action="/api/auth/logout"><button type="submit">Salir</button></form></>}
+        <form method="post" action={ruta("/api/auth/logout")}><button type="submit">Salir</button></form></>}
       <button onClick={()=>{setDark(!dark);localStorage.setItem("bitlink-theme",dark?"light":"dark");}}>Tema {dark?"claro":"oscuro"}</button></div></header>
     <main><nav aria-label="Vistas"><button className={selected===null?"active":""} onClick={()=>setSelected(null)}>Resumen operativo</button>
-      <a href="#registro">Registro de ejecuciones</a><a href="/observabilidad">Observabilidad (demo)</a></nav>
+      <a href="#registro">Registro de ejecuciones</a><a href={ruta("/observabilidad")}>Observabilidad (demo)</a></nav>
     <div className="sectionHead"><div><h1>Calidad de los agentes</h1><p>Resultados y cobertura de las ejecuciones recibidas.</p></div>
       <button onClick={()=>refresh(n=>n+1)}>Actualizar</button></div>
     <div className="filters">

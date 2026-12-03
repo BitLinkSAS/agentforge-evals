@@ -168,3 +168,17 @@ test("Una cuenta que dejó de ser de plataforma pierde el acceso en la siguiente
   await assert.rejects(credencialDeEvals(config, sesion({ ev: { token: "viejo", hasta: ahora() + 10 } }), buscar),
     { codigo: "no_es_plataforma" });
 });
+
+test("Bajo una ruta del panel la cookie es __Secure- y sólo viaja a esa ruta", () => {
+  const valor = cookie("evals_sesion", "abc", { maxAge: 60, segura: true, ruta: "/evaluaciones" });
+  assert.match(valor, /^__Secure-evals_sesion=abc; Path=\/evaluaciones; HttpOnly; SameSite=Lax; Max-Age=60; Secure$/);
+  assert.equal(leerCookie("__Secure-evals_sesion=abc", "evals_sesion", true, "/evaluaciones"), "abc");
+  assert.equal(leerCookie("__Host-evals_sesion=abc", "evals_sesion", true, "/evaluaciones"), undefined);
+});
+
+test("Bajo una ruta del panel el retorno OIDC vuelve a esa ruta", () => {
+  const enRuta = leerConfig({ ...ENV, EVAL_PUBLIC_URL: "https://panel.test/evaluaciones/" });
+  assert.equal(enRuta.urlPublica, "https://panel.test/evaluaciones");
+  const url = new URL(oidc.urlDeAutorizacion(enRuta, oidc.nuevaTransaccion()));
+  assert.equal(url.searchParams.get("redirect_uri"), "https://panel.test/evaluaciones/api/auth/callback");
+});

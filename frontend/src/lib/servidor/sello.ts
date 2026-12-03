@@ -28,16 +28,26 @@ export function abrir<T>(sellado: string | undefined, clave: Buffer, proposito: 
   }
 }
 
-/** `__Host-`: sólo por https, sin `Domain` y con `Path=/`; ningún subdominio la puede pisar. */
-export function cookie(nombre: string, valor: string, opciones: {maxAge: number; segura: boolean}): string {
-  const partes = [`${opciones.segura ? "__Host-" : ""}${nombre}=${valor}`, "Path=/", "HttpOnly", "SameSite=Lax",
+export interface OpcionesDeCookie { maxAge: number; segura: boolean; ruta?: string }
+
+// En la raíz de su dominio, `__Host-`: sólo https, sin `Domain` y `Path=/`; ningún
+// subdominio la puede pisar. Bajo una ruta del panel (`/evaluaciones`), `__Secure-`
+// con `Path` en esa ruta: la cookie no viaja en las peticiones del resto del panel.
+function prefijo(segura: boolean, ruta: string) {
+  if (!segura) return "";
+  return ruta === "/" ? "__Host-" : "__Secure-";
+}
+
+export function cookie(nombre: string, valor: string, opciones: OpcionesDeCookie): string {
+  const ruta = opciones.ruta || "/";
+  const partes = [`${prefijo(opciones.segura, ruta)}${nombre}=${valor}`, `Path=${ruta}`, "HttpOnly", "SameSite=Lax",
     `Max-Age=${opciones.maxAge}`];
   if (opciones.segura) partes.push("Secure");
   return partes.join("; ");
 }
 
-export function leerCookie(cabecera: string | null, nombre: string, segura: boolean): string | undefined {
-  const buscado = `${segura ? "__Host-" : ""}${nombre}=`;
+export function leerCookie(cabecera: string | null, nombre: string, segura: boolean, ruta = "/"): string | undefined {
+  const buscado = `${prefijo(segura, ruta)}${nombre}=`;
   for (const parte of (cabecera ?? "").split(/;\s*/)) if (parte.startsWith(buscado)) return parte.slice(buscado.length);
   return undefined;
 }

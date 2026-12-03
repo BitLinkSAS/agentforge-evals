@@ -6,13 +6,17 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY next.config.ts tsconfig.json next-env.d.ts ./
 COPY src ./src
-ENV NEXT_TELEMETRY_DISABLED=1
+# Ruta bajo la que se publica (p. ej. /evaluaciones en el dominio del panel). Vacía = raíz.
+ARG EVAL_BASE_PATH=""
+ENV NEXT_TELEMETRY_DISABLED=1 EVAL_BASE_PATH=$EVAL_BASE_PATH
 RUN npx next build && npm prune --omit=dev
 
 FROM node:22-slim
 WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
-COPY --from=construir /app/package.json ./
+ARG EVAL_BASE_PATH=""
+# next start vuelve a leer next.config: el prefijo tiene que ser el mismo del build.
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 EVAL_BASE_PATH=$EVAL_BASE_PATH
+COPY --from=construir /app/package.json /app/next.config.ts ./
 COPY --from=construir /app/node_modules ./node_modules
 COPY --from=construir /app/.next ./.next
 USER node

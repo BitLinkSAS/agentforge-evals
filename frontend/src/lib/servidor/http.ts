@@ -7,6 +7,10 @@ import type { Transaccion } from "./oidc";
 const SESION = "evals_sesion";
 const TRANSACCION = "evals_tx";
 const segura = (config: ConfigOidc) => config.urlPublica.startsWith("https://");
+const ruta = (config: ConfigOidc) => new URL(config.urlPublica).pathname.replace(/\/+$/, "") || "/";
+const opciones = (config: ConfigOidc, maxAge: number) => ({maxAge, segura: segura(config), ruta: ruta(config)});
+const leer = (req: Request, config: ConfigOidc, nombre: string) =>
+  leerCookie(req.headers.get("cookie"), nombre, segura(config), ruta(config));
 
 /** Sólo el dominio publicado, y nunca una petición que otro sitio dispara. */
 export function origenValido(req: Request, config: ConfigOidc): boolean {
@@ -15,21 +19,21 @@ export function origenValido(req: Request, config: ConfigOidc): boolean {
 }
 
 export const leerSesion = (req: Request, config: ConfigOidc) =>
-  abrir<Sesion>(leerCookie(req.headers.get("cookie"), SESION, segura(config)), config.claveDeSesion, SESION);
+  abrir<Sesion>(leer(req, config, SESION), config.claveDeSesion, SESION);
 
 export const cookieDeSesion = (sesion: Sesion, config: ConfigOidc) =>
   cookie(SESION, sellar(sesion, config.claveDeSesion, SESION, VIDA_DE_LA_SESION),
-    {maxAge: VIDA_DE_LA_SESION, segura: segura(config)});
+    opciones(config, VIDA_DE_LA_SESION));
 
-export const borrarSesion = (config: ConfigOidc) => cookie(SESION, "", {maxAge: 0, segura: segura(config)});
+export const borrarSesion = (config: ConfigOidc) => cookie(SESION, "", opciones(config, 0));
 
 export const leerTransaccion = (req: Request, config: ConfigOidc) =>
-  abrir<Transaccion>(leerCookie(req.headers.get("cookie"), TRANSACCION, segura(config)), config.claveDeSesion, TRANSACCION);
+  abrir<Transaccion>(leer(req, config, TRANSACCION), config.claveDeSesion, TRANSACCION);
 
 export const cookieDeTransaccion = (tx: Transaccion, config: ConfigOidc) =>
-  cookie(TRANSACCION, sellar(tx, config.claveDeSesion, TRANSACCION, 600), {maxAge: 600, segura: segura(config)});
+  cookie(TRANSACCION, sellar(tx, config.claveDeSesion, TRANSACCION, 600), opciones(config, 600));
 
-export const borrarTransaccion = (config: ConfigOidc) => cookie(TRANSACCION, "", {maxAge: 0, segura: segura(config)});
+export const borrarTransaccion = (config: ConfigOidc) => cookie(TRANSACCION, "", opciones(config, 0));
 
 export function redirigir(config: ConfigOidc, destino: string, cookies: string[] = [], estado = 302): Response {
   const cabeceras = new Headers({Location: destino.startsWith("http") ? destino : config.urlPublica + destino,

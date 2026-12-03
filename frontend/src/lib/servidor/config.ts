@@ -11,7 +11,7 @@ export interface ConfigOidc {
   api: string;
   clienteId: string;
   secretoDelCliente: string;
-  /** Dirección pública de la consola, sin barra final. */
+  /** Dirección pública de la consola, sin barra final; puede llevar ruta (https://panel/evaluaciones). */
   urlPublica: string;
   claveDeSesion: Buffer;
   urlEvals: string;
@@ -33,7 +33,7 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (secreto.length < 32) throw new ConfiguracionIncompleta("EVAL_SESSION_SECRET necesita al menos 32 caracteres.");
   const emisor = quitarBarra(env.EVAL_OIDC_ISSUER!.trim());
   const urlPublica = quitarBarra(env.EVAL_PUBLIC_URL!.trim());
-  if (!urlPublica.startsWith("https://") && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(urlPublica)) {
+  if (!urlPublica.startsWith("https://") && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[a-z0-9-]+)*$/.test(urlPublica)) {
     // Las cookies de sesión son `Secure`: por http no volverían nunca.
     throw new ConfiguracionIncompleta("EVAL_PUBLIC_URL tiene que ser https.");
   }

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import s from "./obs.module.css";
+import { ruta } from "../../lib/base";
 import { BarChart, HBars, LineChart, Spark } from "./charts";
 import {
   CATEGORIES, CHILD_LABEL, DAYS, ENV_LABEL, LEVEL_LABEL, METRIC, METRICS, NODES, QUERY_FOR, ROLE_LABEL,
@@ -393,7 +394,7 @@ export default function Observabilidad() {
     <aside className={s.side}>
       <div className={s.brand}><span className={s.logo} aria-hidden>◆</span><div><b>Bitlink</b><small>Observabilidad de agentes</small></div></div>
       <Tree sel={sel} onSel={select} env={env} />
-      <div className={s.sideFoot}><a href="/">← Panel de evaluaciones</a><small>Datos simulados para demostración</small></div>
+      <div className={s.sideFoot}><a href={ruta("/")}>← Panel de evaluaciones</a><small>Datos simulados para demostración</small></div>
     </aside>
     <div className={s.main}>
       <div className={s.top}>
