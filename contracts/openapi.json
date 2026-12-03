@@ -1,6 +1,39 @@
 {
   "components": {
     "schemas": {
+      "AgentCounts": {
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricAggregate"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "agent_id",
+          "total",
+          "metrics"
+        ],
+        "title": "AgentCounts",
+        "type": "object"
+      },
       "AgentQuality": {
         "properties": {
           "agent_id": {
@@ -121,6 +154,32 @@
           "items"
         ],
         "title": "AgentsPage",
+        "type": "object"
+      },
+      "DailyCounts": {
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricAggregate"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "total",
+          "metrics"
+        ],
+        "title": "DailyCounts",
         "type": "object"
       },
       "Detail": {
@@ -518,6 +577,31 @@
         "title": "Job",
         "type": "object"
       },
+      "MetricAggregate": {
+        "properties": {
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "scored": {
+            "title": "Scored",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scored",
+          "mean"
+        ],
+        "title": "MetricAggregate",
+        "type": "object"
+      },
       "MetricStats": {
         "properties": {
           "mean": {
@@ -588,6 +672,7 @@
         "properties": {
           "metrics": {
             "default": [
+              "grounding",
               "retrieval",
               "trajectory",
               "causal",
@@ -604,7 +689,8 @@
                 "tools",
                 "policy",
                 "judge",
-                "handoffs"
+                "handoffs",
+                "grounding"
               ],
               "type": "string"
             },
@@ -935,6 +1021,13 @@
       },
       "Summary": {
         "properties": {
+          "by_agent": {
+            "items": {
+              "$ref": "#/components/schemas/AgentCounts"
+            },
+            "title": "By Agent",
+            "type": "array"
+          },
           "by_version": {
             "items": {
               "$ref": "#/components/schemas/VersionCounts"
@@ -972,6 +1065,13 @@
             "title": "Critical",
             "type": "integer"
           },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/DailyCounts"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
           "estimated_cost_runs": {
             "title": "Estimated Cost Runs",
             "type": "integer"
@@ -983,6 +1083,13 @@
           "latency_count": {
             "title": "Latency Count",
             "type": "integer"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricAggregate"
+            },
+            "title": "Metrics",
+            "type": "object"
           },
           "p50_ms": {
             "anyOf": [
@@ -1045,7 +1152,10 @@
           "cost_per_resolved_usd",
           "estimated_cost_runs",
           "verdict_states",
-          "by_version"
+          "by_version",
+          "metrics",
+          "by_agent",
+          "daily"
         ],
         "title": "Summary",
         "type": "object"

@@ -59,6 +59,17 @@ class CalidadPorAgente(unittest.TestCase):
         self.assertEqual(ventas["evaluated"],2)
         self.assertIsNone(norte[1]["agent_name"])
 
+    def test_los_indicadores_de_la_consola_salen_de_las_senales_que_captura_agentforge(self):
+        # Los nombres de métrica que lee frontend/src/lib/calidad.ts son los que emite el evaluador.
+        self.post("norte","t1",agent_id="ventas",agentforge={"is_grounded":True,"abstained":False,"error_code":None})
+        self.post("norte","t2",agent_id="ventas",agentforge={"is_grounded":False,"abstained":True,"error_code":"timeout"})
+        while self.store.work_one():
+            pass
+        metricas = self.agents("norte")[0]["metrics"]
+        self.assertEqual({k:(metricas[k]["scored"],metricas[k]["mean"]) for k in
+                          ("grounded_response","abstention","technical_error")},
+                         {"grounded_response":(1,1.0),"abstention":(2,0.5),"technical_error":(2,0.5)})  # una abstención no se juzga por respaldo
+
     def test_cada_organizacion_ve_solo_sus_agentes_y_respeta_los_filtros(self):
         self.post("norte","a1",agent_id="ventas")
         self.post("norte","h1",mode="historical",agent_id="ventas")
