@@ -12,5 +12,5 @@ export async function POST(req: NextRequest) {
   if (!origenValido(req, config)) return Response.json({detail: "Origen no permitido"}, {status: 403});
   const sesion = leerSesion(req, config);
   if (sesion?.rt) await revocar(config, sesion.rt);
-  return redirigir(config, "/?acceso=salida", [borrarSesion(config)], 303);
+  return redirigir(config, "/?acceso=salida", borrarSesion(config), 303);
 }

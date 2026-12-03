@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 
 import { leerConfig } from "@/lib/servidor/config";
-import { borrarTransaccion, cookieDeSesion, leerTransaccion, redirigir } from "@/lib/servidor/http";
+import { borrarTransaccion, cookiesDeSesion, leerTransaccion, redirigir } from "@/lib/servidor/http";
 import { canjearCodigo, ErrorDeAcceso, revocar, tokenDePlataforma, verificarIdToken } from "@/lib/servidor/oidc";
 import { sesionDesde } from "@/lib/servidor/sesion";
 
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     if (!identidad.mfa) throw new ErrorDeAcceso("falta_segundo_factor", "Falta el segundo factor.");
     const sesion = sesionDesde(tokens, identidad);
     const ev = await tokenDePlataforma(config, sesion.at);
-    return redirigir(config, tx.volver, [borrarTransaccion(config), cookieDeSesion({...sesion, ev}, config)]);
+    return redirigir(config, tx.volver, [borrarTransaccion(config), ...cookiesDeSesion({...sesion, ev}, config, {oidc: true})]);
   } catch (error) {
     if (refresco) await revocar(config, refresco);
     return fallo(error instanceof ErrorDeAcceso ? error.codigo : "error");

@@ -131,6 +131,34 @@ export async function tokenDePlataforma(config: ConfigOidc, accessToken: string,
   return {token: datos.token, hasta: ahora + Math.min(Number(datos.expires_in) || 300, 900)};
 }
 
+/**
+ * Id → nombre de las organizaciones. Evals sólo guarda el id; el nombre lo tiene
+ * AgentForge. Es un adorno: si AgentForge no contesta (o aún no publica la ruta),
+ * la consola sigue y muestra el id. Sólo la sesión vencida se propaga.
+ */
+export async function nombresDeOrganizaciones(config: ConfigOidc, accessToken: string,
+  buscar: Buscar = fetch): Promise<Record<string, string>> {
+  let respuesta: Response;
+  try {
+    respuesta = await buscar(`${config.api}/api/platform/evals/organizaciones/`, {
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000),
+      headers: {Authorization: `Bearer ${accessToken}`},
+    });
+  } catch {
+    return {};
+  }
+  if (respuesta.status === 401) throw new ErrorDeAcceso("sesion_vencida", "La sesión venció.");
+  if (!respuesta.ok) return {};
+  const datos = await respuesta.json().catch(() => null) as {organizations?: unknown} | null;
+  const nombres: Record<string, string> = {};
+  for (const fila of Array.isArray(datos?.organizations) ? datos.organizations : []) {
+    if (typeof fila?.id === "string" && typeof fila?.name === "string" && fila.name.trim()) {
+      nombres[fila.id] = fila.name.trim().slice(0, 200);
+    }
+  }
+  return nombres;
+}
+
 export async function revocar(config: ConfigOidc, token: string, buscar: Buscar = fetch): Promise<void> {
   try {
     await buscar(`${config.api}/o/revoke_token/`, {

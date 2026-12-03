@@ -12,7 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from . import reporting
+from . import agents, reporting
 from .auth import Authenticator, Principal
 from .annotations import preview
 from .contracts import Detail, Evidence, Mode, Page, Profile, Receipt, Summary
@@ -137,6 +137,13 @@ def create_app(store=None, keys=None, sample_rate=None, daily_cap=None, token_se
         with api.state.db.connection() as db:
             db.execute("BEGIN")
             return reporting.summary(db,*query)
+
+    @api.get("/v1/agents",response_model=agents.AgentsPage)
+    def by_agent(query=Depends(scope)):
+        """Calidad por organización y agente. La plataforma ve todas; el cliente, la suya."""
+        with api.state.db.connection() as db:
+            db.execute("BEGIN")
+            return agents.quality(db,*query)
 
     @api.get("/v1/operations")
     def operations(org: str | None=Depends(reader)):

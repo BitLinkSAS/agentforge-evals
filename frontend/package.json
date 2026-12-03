@@ -11,7 +11,7 @@
     "start": "next start --hostname 127.0.0.1 --port 3017",
     "types": "openapi-typescript ../contracts/openapi.json -o src/types/generated.ts",
     "check": "tsc --noEmit",
-    "test": "tsc -p tests/tsconfig.json && node --test tests/dashboard.test.cjs tests/acceso.test.cjs"
+    "test": "tsc -p tests/tsconfig.json && node --test tests/dashboard.test.cjs tests/acceso.test.cjs tests/calidad.test.cjs"
   },
   "dependencies": {
     "next": "16.5.0",

@@ -7,16 +7,19 @@ const dom = new JSDOM("<main id='mount'></main>", { url: "http://127.0.0.1:3017"
 global.window = dom.window;
 global.document = dom.window.document;
 global.localStorage = dom.window.localStorage;
+dom.window.scrollTo = () => {};
 global.IS_REACT_ACT_ENVIRONMENT = true;
 const { createRoot } = require("react-dom/client");
 const Dashboard = require("../build/test/app/page.js").default;
 const nativeFetch = global.fetch;
 let root;
 
-async function mount(fetcher) {
+async function mount(fetcher, vista = "Registro técnico") {
   global.fetch = fetcher;
   root = createRoot(document.getElementById("mount"));
   await act(async () => root.render(createElement(Dashboard)));
+  // La consola abre en «Clientes»; el registro de ejecuciones es la vista técnica.
+  if (vista) await click(vista);
 }
 
 afterEach(async () => {
@@ -24,6 +27,7 @@ afterEach(async () => {
   root = undefined;
   global.fetch = nativeFetch;
   localStorage.clear();
+  window.history.replaceState(null, "", "/");
 });
 
 function button(name) {
@@ -87,6 +91,7 @@ test("Recorre el BFF activo desde el indicador hasta el original",
     }
     await mount(live);
     await settle();
+    await settle();
     const indicators = document.querySelector("[aria-label='Indicadores']");
     const critical = [...indicators.querySelectorAll("button")].find(el => el.textContent.includes("revisados"));
     await act(async () => critical.click());
@@ -104,3 +109,98 @@ test("Recorre el BFF activo desde el indicador hasta el original",
       document.querySelector(".digest code").textContent);
     assert.equal(JSON.parse(bytes).critical_incident, true);
   });
+
+function agente(tenant, id, nombre, total, metricas) {
+  const m = (scored, mean) => ({ scored, mean, missing_evidence: 0, not_applicable: 0, other: 0 });
+  return {
+    tenant, agent_id: id, agent_name: nombre, total, evaluated: total, last_recorded_at: "2026-12-02T19:41:51.611+00:00",
+    latency_count: total, p50_ms: 8000, p95_ms: 16891, cost_known: total, cost_usd: 0.01,
+    metrics: {
+      grounded_response: m(total, metricas.respaldo), abstention: m(total, 0), technical_error: m(total, metricas.errores),
+      tool_call_success_rate: m(total, 1),
+      verified_task_completion: { scored: 0, mean: null, missing_evidence: total, not_applicable: 0, other: 0 }
+    }
+  };
+}
+
+function consola(pedidos = []) {
+  const agentes = [agente("org-norte", "ag-ventas", "Ventas", 8, { respaldo: 1, errores: 0 }),
+    agente("org-norte", "ag-cobros", "Cobros", 2, { respaldo: 1, errores: 0 }),
+    agente("org-sur", "ag-citas", null, 6, { respaldo: 0.5, errores: 0.5 })];
+  return async path => {
+    pedidos.push(path);
+    if (path.startsWith("/api/nombres")) return Response.json({ organizations: { "org-norte": "Tienda Norte" } });
+    if (path.startsWith("/api/evaluations/agents")) {
+      const org = new URL(path, "http://x").searchParams.get("org");
+      return Response.json({ items: agentes.filter(a => !org || a.tenant === org) });
+    }
+    return Response.json(path.includes("/summary") ? summary() : { items: [], next_cursor: null });
+  };
+}
+
+const filas = () => [...document.querySelectorAll("table.calidad tbody tr")]
+  .map(tr => [...tr.cells].map(celda => celda.textContent));
+
+test("Abre con todos los clientes por su nombre, primero los que hay que revisar", async () => {
+  const pedidos = [];
+  await mount(consola(pedidos), null);
+  assert.deepEqual(filas().map(f => [f[0], f[1], f[2], f[3], f[5], f[8]]), [
+    ["Cliente org-sur", "1", "6", "50 %", "50 %", "Revisar"],
+    ["Tienda Norte", "2", "10", "100 %", "0 %", "Bien"]]);
+  const consulta = new URL(pedidos.find(p => p.startsWith("/api/evaluations/agents")), "http://x").searchParams;
+  assert.equal(consulta.get("mode"), "production", "por defecto, sólo conversaciones reales");
+  assert.match(consulta.get("since"), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test("De un cliente a sus agentes, y de un agente a sus respuestas con la organización fijada", async () => {
+  const pedidos = [];
+  await mount(consola(pedidos), null);
+  await click("Tienda Norte");
+  assert.deepEqual(filas().map(f => [f[0], f[1], f[8]]), [["Ventas", "8", "Bien"], ["Cobros", "2", "Bienpocas respuestas"]]);
+  assert.equal(window.location.search, "?cliente=org-norte");
+  assert.equal(new URL(pedidos.findLast(p => p.startsWith("/api/evaluations/agents")), "http://x").searchParams.get("org"),
+    "org-norte", "dentro de un cliente sólo se piden sus agentes");
+
+  await click("Ventas");
+  assert.equal(document.querySelector("h1").textContent, "Ventas");
+  assert.match(document.querySelector("[aria-label='Calidad del agente']").textContent, /Con respaldo100 %de 8 respuestas/);
+  assert.match(document.body.textContent, /Comprobaciones sin nota en estas respuestas \(1\)/);
+  assert.match(document.body.textContent, /Tarea cumplida y verificada/);
+  const resumen = new URL(pedidos.findLast(p => p.startsWith("/api/evaluations/summary")), "http://x").searchParams;
+  assert.deepEqual([resumen.get("org"), resumen.get("agent"), resumen.get("mode")], ["org-norte", "ag-ventas", "production"]);
+
+  await click("Clientes");
+  assert.equal(window.location.search, "");
+  assert.equal(filas().length, 2);
+});
+
+test("Un enlace con cliente y agente abre directamente en ese agente", async () => {
+  window.history.replaceState(null, "", "/?cliente=org-sur&agente=ag-citas");
+  await mount(consola(), null);
+  assert.equal(document.querySelector("h1").textContent, "Agente ag-citas");
+  assert.match(document.querySelector(".sectionHead .estado").textContent, /Revisar/);
+});
+
+test("El período y el origen elegidos viajan en la dirección y vuelven al recargar o compartir", async () => {
+  const pedidos = [];
+  await mount(consola(pedidos), null);
+  const elegir = async (etiqueta, valor) => {
+    const select = [...document.querySelectorAll("label")].find(l => l.textContent.startsWith(etiqueta)).querySelector("select");
+    await act(async () => { select.value = valor; select.dispatchEvent(new window.Event("change", { bubbles: true })); });
+  };
+  await elegir("Origen", "regression");
+  await elegir("Período", "todo");
+  assert.equal(window.location.search, "?periodo=todo&origen=regression");
+  await click("Tienda Norte");
+  await click("Ventas");
+  assert.equal(window.location.search, "?cliente=org-norte&agente=ag-ventas&periodo=todo&origen=regression");
+  const resumen = new URL(pedidos.findLast(p => p.startsWith("/api/evaluations/summary")), "http://x").searchParams;
+  assert.deepEqual([resumen.get("mode"), resumen.get("since")], ["regression", null]);
+
+  await act(async () => root.unmount());
+  pedidos.length = 0;
+  await mount(consola(pedidos), null);
+  const consulta = new URL(pedidos.find(p => p.startsWith("/api/evaluations/agents")), "http://x").searchParams;
+  assert.deepEqual([consulta.get("org"), consulta.get("mode"), consulta.get("since")], ["org-norte", "regression", null]);
+  assert.equal(document.querySelector("h1").textContent, "Ventas");
+});

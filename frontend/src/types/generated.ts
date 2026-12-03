@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * By Agent
+         * @description Calidad por organización y agente. La plataforma ve todas; el cliente, la suya.
+         */
+        get: operations["by_agent_v1_agents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operations": {
         parameters: {
             query?: never;
@@ -145,6 +165,40 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgentQuality */
+        AgentQuality: {
+            /** Agent Id */
+            agent_id: string | null;
+            /** Agent Name */
+            agent_name: string | null;
+            /** Cost Known */
+            cost_known: number;
+            /** Cost Usd */
+            cost_usd: number | null;
+            /** Evaluated */
+            evaluated: number;
+            /** Last Recorded At */
+            last_recorded_at: string;
+            /** Latency Count */
+            latency_count: number;
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["MetricStats"];
+            };
+            /** P50 Ms */
+            p50_ms: number | null;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /** Tenant */
+            tenant: string;
+            /** Total */
+            total: number;
+        };
+        /** AgentsPage */
+        AgentsPage: {
+            /** Items */
+            items: components["schemas"]["AgentQuality"][];
+        };
         /** Detail */
         Detail: {
             /** Consumption */
@@ -314,6 +368,31 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "running" | "done" | "error";
+        };
+        /** MetricStats */
+        MetricStats: {
+            /** Mean */
+            mean?: number | null;
+            /**
+             * Missing Evidence
+             * @default 0
+             */
+            missing_evidence: number;
+            /**
+             * Not Applicable
+             * @default 0
+             */
+            not_applicable: number;
+            /**
+             * Other
+             * @default 0
+             */
+            other: number;
+            /**
+             * Scored
+             * @default 0
+             */
+            scored: number;
         };
         /** Page */
         Page: {
@@ -578,6 +657,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    by_agent_v1_agents_get: {
+        parameters: {
+            query?: {
+                mode?: ("historical" | "production" | "regression") | null;
+                version?: string | null;
+                agent?: string | null;
+                since?: string | null;
+                until?: string | null;
+                focus?: ("resolved" | "critical" | "unverified") | null;
+                org?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

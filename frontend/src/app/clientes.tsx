@@ -1,0 +1,138 @@
+"use client";
+// La vista de plataforma: todos los clientes → los agentes de un cliente → un agente.
+import { useEffect, useState, type ReactNode } from "react";
+
+import { api, nombres as traerNombres, type Agents } from "../lib/api";
+import { calidadDe, estadoDe, muestraDe, nombreDelAgente, nombreDelCliente, POCAS, porCliente, sinEvidencia, UMBRALES,
+  type Agente, type Calidad, type Estado, type Indicador } from "../lib/calidad";
+
+/** Dónde está la persona. Período y origen van con el lugar: un enlace o «atrás» los conserva. */
+export interface Lugar { cliente?: string; agente?: string; periodo: string; origen: string }
+
+export const PERIODO = "30", ORIGEN = "production";
+export const periodos = [["7","Últimos 7 días"],["30","Últimos 30 días"],["90","Últimos 90 días"],["todo","Todo el período"]];
+export const origenes = [["production","Conversaciones reales"],["regression","Casos de prueba"],["historical","Histórico importado"],["todos","Todos"]];
+const estados: Record<Estado,string> = {bien:"Bien", atencion:"Atención", revisar:"Revisar", sin_datos:"Sin datos"};
+const comprobaciones: Record<string,string> = {id_based_context_precision:"Precisión de la búsqueda",
+  id_based_context_recall:"Cobertura de la búsqueda", trajectory_strict_match:"Trayectoria de herramientas esperada",
+  causal_task_path:"Precedencia entre agentes", verified_task_completion:"Tarea cumplida y verificada",
+  judged_groundedness:"Respaldo según el juez"};
+
+const entero = (n: number) => n.toLocaleString("es-CO");
+const pct = (i: Indicador) => i.valor == null ? "—" : (i.valor*100).toLocaleString("es-CO",{maximumFractionDigits:0})+" %";
+const segundos = (ms: number | null) => ms == null ? "—" : (ms/1000).toLocaleString("es-CO",{maximumFractionDigits:1})+" s";
+const fecha = (iso: string) => iso ? new Date(iso).toLocaleDateString("es-CO",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}) : "—";
+const pct0 = (v: number) => (v*100).toFixed(0)+" %";
+
+function Semaforo({c}: {c: Calidad}) {
+  const estado = estadoDe(c), muestra = muestraDe(c);
+  return <span className={"estado "+estado} title={estado==="sin_datos" ? undefined : "Según "+entero(muestra)+" respuestas con nota"}><i aria-hidden="true"/>{estados[estado]}
+    {estado!=="sin_datos" && muestra<POCAS && <small>pocas respuestas</small>}</span>;
+}
+
+function Celdas({c}: {c: Calidad}) {
+  return <><td title={c.respaldo.n+" respuestas"}>{pct(c.respaldo)}</td><td title={c.abstencion.n+" respuestas"}>{pct(c.abstencion)}</td>
+    <td title={c.errores.n+" respuestas"} className={c.errores.valor ? "risk" : ""}>{pct(c.errores)}</td>
+    <td title={c.herramientas.n+" respuestas con herramientas"}>{pct(c.herramientas)}</td></>;
+}
+
+const columnas = <><th>Con respaldo</th><th>Se abstuvo</th><th>Error técnico</th><th>Herramientas OK</th></>;
+
+function Leyenda() {
+  const {revisar, atencion} = UMBRALES;
+  return <details className="leyenda"><summary>Cómo se lee</summary>
+    <p><strong>Con respaldo:</strong> respuestas apoyadas en la información del negocio. <strong>Se abstuvo:</strong> veces
+      que el agente prefirió no responder. <strong>Error técnico:</strong> respuestas que fallaron. <strong>Herramientas OK:</strong> éxito
+      de las herramientas, promediado entre las respuestas que las usaron. Un «—» significa que ninguna respuesta del período tuvo ese dato.</p>
+    <p><span className="estado revisar"><i aria-hidden="true"/>Revisar</span> error técnico desde {pct0(revisar.errores)}, respaldo
+      bajo {pct0(revisar.respaldo)} o herramientas bajo {pct0(revisar.herramientas)}. <span className="estado atencion"><i aria-hidden="true"/>Atención</span> algún
+      error técnico, respaldo bajo {pct0(atencion.respaldo)}, herramientas bajo {pct0(atencion.herramientas)} o más
+      de {pct0(atencion.abstencion)} de abstenciones. <span className="estado bien"><i aria-hidden="true"/>Bien</span> el resto.
+      Con menos de {POCAS} respuestas con nota el porcentaje dice poco.</p></details>;
+}
+
+export function Clientes({lugar, ir, epoch, registro}: {lugar: Lugar; ir: (l: Lugar) => void; epoch: number;
+  registro: (org: string, agente: string, origen: string, periodo: string) => ReactNode}) {
+  const {periodo, origen} = lugar;
+  const dias = periodo==="todo" ? "" : periodo, modo = origen==="todos" ? "" : origen;
+  // Lo recibido se guarda con la consulta que lo pidió: al cambiar de cliente o de
+  // filtro no se pinta, ni un instante, la respuesta de la consulta anterior.
+  const clave = [lugar.cliente ?? "",dias,modo,epoch].join("|");
+  const [datos,setDatos] = useState<{clave: string; items: Agente[]}|null>(null), [nombres,setNombres] = useState<Record<string,string>>({});
+  const agentes = datos?.clave===clave ? datos.items : null;
+  const [error,setError] = useState("");
+  useEffect(()=>{
+    const ac = new AbortController();
+    traerNombres(ac.signal).then(n=>{if(!ac.signal.aborted)setNombres(n);});
+    return ()=>ac.abort();
+  },[epoch]);
+  useEffect(()=>{
+    const ac = new AbortController(), q = new URLSearchParams();
+    // Dentro de un cliente sólo se piden sus agentes.
+    if (lugar.cliente) q.set("org",lugar.cliente);
+    if (modo) q.set("mode",modo);
+    if (dias) { const d = new Date(); d.setUTCDate(d.getUTCDate()-Number(dias)+1); q.set("since",d.toISOString().slice(0,10)); }
+    setError("");
+    api<Agents>("agents",q,ac.signal).then(r=>{if(!ac.signal.aborted)setDatos({clave,items:r.items});})
+      .catch((e:Error)=>{if(!ac.signal.aborted)setError(e.message);});
+    return ()=>ac.abort();
+  },[lugar.cliente,dias,modo,epoch,clave]);
+
+  const filas = agentes ? porCliente(agentes) : [];
+  const cliente = lugar.cliente ? filas.find(f=>f.tenant===lugar.cliente) : undefined;
+  const agente = cliente && lugar.agente ? cliente.agentes.find(a=>a.agent_id===lugar.agente) : undefined;
+  const nombreCliente = lugar.cliente ? nombreDelCliente(lugar.cliente,nombres) : "";
+  const filtros = <div className="filters">
+    <label>Período de recepción (UTC)<select value={periodo} onChange={e=>ir({...lugar,periodo:e.target.value})}>{periodos.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
+    <label>Origen<select value={origen} onChange={e=>ir({...lugar,origen:e.target.value})}>{origenes.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label></div>;
+  const migas = lugar.cliente && <p className="migas"><button className="link" onClick={()=>ir({periodo,origen})}>Clientes</button>
+    <span aria-hidden="true">/</span>{lugar.agente ? <button className="link" onClick={()=>ir({cliente:lugar.cliente,periodo,origen})}>{nombreCliente}</button> : <span>{nombreCliente}</span>}
+    {lugar.agente && <><span aria-hidden="true">/</span><span>{agente ? nombreDelAgente(agente) : "Agente"}</span></>}</p>;
+  const estadoDeCarga = <>{error && <p role="alert">{error}</p>}{!agentes && !error && <p role="status">Consultando evaluaciones…</p>}</>;
+
+  if (!lugar.cliente) return <>
+    <div className="sectionHead"><div><h1>Calidad por cliente</h1><p>Todos los clientes con respuestas evaluadas en el período, primero los que conviene revisar.</p></div></div>
+    {filtros}{estadoDeCarga}
+    {agentes && (filas.length ? <section className="panel"><div className="sectionHead"><h2>Clientes</h2>
+        <small>{entero(filas.length)} clientes · {entero(agentes.length)} agentes · {entero(filas.reduce((n,f)=>n+f.total,0))} respuestas</small></div>
+      <div className="scroll"><table className="calidad"><thead><tr><th>Cliente</th><th>Agentes</th><th>Respuestas</th>{columnas}<th>Última</th><th>Estado</th></tr></thead>
+      <tbody>{filas.map(f=><tr key={f.tenant}><td><button className="link" onClick={()=>ir({cliente:f.tenant,periodo,origen})}>{nombreDelCliente(f.tenant,nombres)}</button></td>
+        <td>{f.agentes.length}</td><td>{entero(f.total)}</td><Celdas c={f}/><td>{fecha(f.ultima)}</td><td><Semaforo c={f}/></td></tr>)}</tbody></table></div>
+      <Leyenda/></section>
+      : <section className="panel"><p>Ningún cliente tiene respuestas evaluadas con esta selección. Prueba con un período más largo o con otro origen.</p></section>)}
+  </>;
+
+  if (!lugar.agente) return <>
+    {migas}<div className="sectionHead"><div><h1>{nombreCliente}</h1><p>Sus agentes con respuestas evaluadas en el período.</p></div></div>
+    {filtros}{estadoDeCarga}
+    {agentes && (cliente ? <section className="panel"><div className="sectionHead"><h2>Agentes</h2>
+        <small>{entero(cliente.agentes.length)} agentes · {entero(cliente.total)} respuestas</small></div>
+      <div className="scroll"><table className="calidad"><thead><tr><th>Agente</th><th>Respuestas</th>{columnas}<th>Tiempo (p95)</th><th>Última</th><th>Estado</th></tr></thead>
+      <tbody>{cliente.agentes.map(a=>{ const c = calidadDe([a]); return <tr key={a.agent_id ?? "-"}>
+        <td>{a.agent_id ? <button className="link" onClick={()=>ir({cliente:cliente.tenant,agente:a.agent_id!,periodo,origen})}>{nombreDelAgente(a)}</button> : "Sin identificar"}</td>
+        <td>{entero(a.total)}</td><Celdas c={c}/><td>{segundos(a.p95_ms)}</td><td>{fecha(a.last_recorded_at)}</td><td><Semaforo c={c}/></td></tr>; })}</tbody></table></div>
+      <Leyenda/></section>
+      : <section className="panel"><p>Este cliente no tiene respuestas evaluadas con esta selección.</p></section>)}
+  </>;
+
+  const c = agente ? calidadDe([agente]) : null;
+  const aparte = agente ? sinEvidencia([agente]) : [];
+  return <>
+    {migas}<div className="sectionHead"><div><h1>{agente ? nombreDelAgente(agente) : "Agente"}</h1><p>{nombreCliente}</p></div>
+      {agente && c && <Semaforo c={c}/>}</div>
+    {filtros}{estadoDeCarga}
+    {agentes && !agente && <section className="panel"><p>Este agente no tiene respuestas evaluadas con esta selección.</p></section>}
+    {agente && c && <><section className="numbers seis" aria-label="Calidad del agente">
+      <div><small>Respuestas</small><b>{entero(agente.total)}</b><small>{entero(agente.evaluated)} evaluadas · última {fecha(agente.last_recorded_at)}</small></div>
+      <div><small>Con respaldo</small><b>{pct(c.respaldo)}</b><small>de {entero(c.respaldo.n)} respuestas</small></div>
+      <div><small>Se abstuvo</small><b>{pct(c.abstencion)}</b><small>de {entero(c.abstencion.n)} respuestas</small></div>
+      <div><small>Error técnico</small><b className={c.errores.valor?"risk":""}>{pct(c.errores)}</b><small>de {entero(c.errores.n)} respuestas</small></div>
+      <div><small>Herramientas OK</small><b>{pct(c.herramientas)}</b><small>promedio de {entero(c.herramientas.n)} respuestas</small></div>
+      <div><small>Tiempo de respuesta (p95)</small><b>{segundos(agente.p95_ms)}</b><small>mediana {segundos(agente.p50_ms)} · n = {entero(agente.latency_count)}</small></div></section>
+    <section className="panel"><Leyenda/>
+      {aparte.length>0 && <details className="leyenda"><summary>Comprobaciones sin nota en estas respuestas ({aparte.length})</summary>
+        <p>A estas comprobaciones les faltó evidencia en todas las respuestas del período. Lo habitual es que necesiten una respuesta correcta de referencia o una revisión humana, que sólo existen en casos de prueba preparados. Si esperabas nota en alguna, abre una respuesta de abajo y mira el motivo que da su evaluación.</p>
+        <ul>{aparte.map(m=><li key={m.metrica}>{comprobaciones[m.metrica] ?? m.metrica} <small>sin evidencia en {entero(m.respuestas)} respuestas</small></li>)}</ul></details>}</section></>}
+    {agente?.agent_id && registro(agente.tenant,agente.agent_id,modo,dias)}
+  </>;
+}

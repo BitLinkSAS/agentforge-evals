@@ -1,13 +1,13 @@
 import type { NextRequest } from "next/server";
 
 import { leerConfig } from "@/lib/servidor/config";
-import { borrarSesion, cookieDeSesion, json, leerSesion, origenValido } from "@/lib/servidor/http";
+import { borrarSesion, cookiesDeSesion, json, leerSesion, origenValido } from "@/lib/servidor/http";
 import { ErrorDeAcceso } from "@/lib/servidor/oidc";
 import { credencialDeEvals } from "@/lib/servidor/sesion";
 
 export const dynamic = "force-dynamic";
 const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
-const RUTAS = /^(summary|runs|runs\/[1-9]\d*(\/evidence)?)$/;
+const RUTAS = /^(summary|agents|runs|runs\/[1-9]\d*(\/evidence)?)$/;
 
 // Intermediario de lectura. En modo local, la validación en 127.0.0.1 con
 // EVAL_UI_KEY. En modo oidc, la consola publicada: el JWT de plataforma que
@@ -39,12 +39,12 @@ export async function GET(req: NextRequest, ctx: {params: Promise<{path: string[
     credencial = await credencialDeEvals(config, sesion);
   } catch (error) {
     if (error instanceof ErrorDeAcceso && error.codigo !== "token_no_disponible") {
-      return json({detail: error.message, login: "/api/auth/login"}, 401, [borrarSesion(config)]);
+      return json({detail: error.message, login: "/api/auth/login"}, 401, borrarSesion(config));
     }
     return json({detail: "AgentForge no entregó el token de evaluación."}, 503);
   }
   return reenviar(config.urlEvals, parts, req, credencial.token,
-    credencial.cambio ? [cookieDeSesion(credencial.sesion, config)] : []);
+    credencial.cambio ? cookiesDeSesion(credencial.sesion, config, {oidc: credencial.renovada}) : []);
 }
 
 async function reenviar(base: string, parts: string, req: NextRequest, token: string, cookies: string[]) {

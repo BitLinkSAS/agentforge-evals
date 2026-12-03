@@ -6,7 +6,7 @@ const { generateKeyPairSync, sign } = require("node:crypto");
 const { leerConfig, ConfiguracionIncompleta } = require("../build/test/lib/servidor/config.js");
 const { sellar, abrir, cookie, leerCookie } = require("../build/test/lib/servidor/sello.js");
 const oidc = require("../build/test/lib/servidor/oidc.js");
-const { credencialDeEvals, olvidarRenovaciones } = require("../build/test/lib/servidor/sesion.js");
+const { credencialDeEvals, nombresParaLaSesion, olvidarRenovaciones } = require("../build/test/lib/servidor/sesion.js");
 
 const ENV = {
   EVAL_AUTH: "oidc", EVAL_OIDC_ISSUER: "https://panel.test/o/", EVAL_OIDC_CLIENT_ID: "cliente-evals",
@@ -181,4 +181,71 @@ test("Bajo una ruta del panel el retorno OIDC vuelve a esa ruta", () => {
   assert.equal(enRuta.urlPublica, "https://panel.test/evaluaciones");
   const url = new URL(oidc.urlDeAutorizacion(enRuta, oidc.nuevaTransaccion()));
   assert.equal(url.searchParams.get("redirect_uri"), "https://panel.test/evaluaciones/api/auth/callback");
+});
+
+test("Los nombres de las organizaciones se piden con el access token y sólo dejan pasar id y nombre", async () => {
+  const { buscar, llamadas } = servidorFalso({ "/api/platform/evals/organizaciones/": () => Response.json({ organizations: [
+    { id: "o-1", name: " Tienda Norte " }, { id: "o-2", name: "" }, { id: 3, name: "Sin id de texto" }, null] }) });
+  const r = await nombresParaLaSesion(config, sesion(), buscar);
+  assert.deepEqual([r.nombres, r.cambio], [{ "o-1": "Tienda Norte" }, false]);
+  assert.equal(llamadas[0].opciones.headers.Authorization, "Bearer at-1");
+});
+
+test("Si AgentForge no entrega los nombres la consola sigue, y con el access token vencido renueva antes", async () => {
+  const caido = servidorFalso({ "/api/platform/evals/organizaciones/": () => new Response("{}", { status: 404 }) });
+  assert.deepEqual((await nombresParaLaSesion(config, sesion(), caido.buscar)).nombres, {});
+  const sinRed = async () => { throw new Error("sin red"); };
+  assert.deepEqual((await nombresParaLaSesion(config, sesion(), sinRed)).nombres, {});
+
+  const { buscar, llamadas } = servidorFalso({
+    "/o/token/": () => Response.json({ access_token: "at-2", refresh_token: "rt-2", expires_in: 300 }),
+    "/api/platform/evals/organizaciones/": () => Response.json({ organizations: [{ id: "o-1", name: "Norte" }] }),
+  });
+  const vieja = sesion({ atHasta: ahora() - 1, ev: { token: "jwt", hasta: ahora() + 200 } });
+  const r = await nombresParaLaSesion(config, vieja, buscar);
+  assert.deepEqual([r.cambio, r.sesion.at, r.sesion.rt, r.sesion.ev.token, r.nombres], [true, "at-2", "rt-2", "jwt", { "o-1": "Norte" }]);
+  assert.equal(llamadas.at(-1).opciones.headers.Authorization, "Bearer at-2");
+});
+
+test("Un access token rechazado al pedir los nombres se renueva una vez; sin refresh, la sesión vence", async () => {
+  let rechazos = 1;
+  const { buscar } = servidorFalso({
+    "/o/token/": () => Response.json({ access_token: "at-2", refresh_token: "rt-2", expires_in: 300 }),
+    "/api/platform/evals/organizaciones/": () => rechazos-- > 0 ? new Response("{}", { status: 401 })
+      : Response.json({ organizations: [{ id: "o-1", name: "Norte" }] }),
+  });
+  assert.deepEqual((await nombresParaLaSesion(config, sesion(), buscar)).nombres, { "o-1": "Norte" });
+  const siempre401 = servidorFalso({ "/api/platform/evals/organizaciones/": () => new Response("{}", { status: 401 }) });
+  await assert.rejects(nombresParaLaSesion(config, sesion({ rt: undefined }), siempre401.buscar), { codigo: "sesion_vencida" });
+});
+
+test("Pedir sólo un JWT de evals no reescribe los tokens OIDC: una respuesta tardía no repone un refresh ya gastado", async () => {
+  const { cookiesDeSesion, leerSesion, borrarSesion } = require("../build/test/lib/servidor/http.js");
+  const valor = c => c.split(";")[0];
+  const pedir = cookies => new Request("https://evals.test/", { headers: { cookie: cookies.map(valor).join("; ") } });
+  const inicial = sesion({ ev: { token: "jwt-1", hasta: ahora() + 200 } });
+  const alEntrar = cookiesDeSesion(inicial, config, { oidc: true });
+  assert.deepEqual(alEntrar.map(c => valor(c).split("=")[0]), ["__Host-evals_sesion", "__Host-evals_ev"]);
+  assert.deepEqual(leerSesion(pedir(alEntrar), config), inicial);
+
+  // Una petición sólo consiguió un JWT nuevo; otra, a la vez, renovó los tokens OIDC.
+  const soloJwt = cookiesDeSesion({ ...inicial, ev: { token: "jwt-2", hasta: ahora() + 200 } }, config, { oidc: false });
+  assert.deepEqual(soloJwt.map(c => valor(c).split("=")[0]), ["__Host-evals_ev"]);
+  const renovada = cookiesDeSesion(sesion({ at: "at-2", rt: "rt-2" }), config, { oidc: true });
+  assert.equal(renovada.length, 1, "sin JWT nuevo no se toca la cookie del JWT");
+  const final = leerSesion(pedir([...renovada, ...soloJwt]), config);
+  assert.deepEqual([final.at, final.rt, final.ev.token], ["at-2", "rt-2", "jwt-2"]);
+
+  const ajeno = cookiesDeSesion(sesion({ usuario: { sub: "u-2" }, ev: { token: "jwt-de-otra-persona", hasta: ahora() + 200 } }), config, { oidc: false });
+  assert.equal(leerSesion(pedir([...renovada, ...ajeno]), config).ev, undefined, "el JWT de otra persona no se usa");
+  assert.equal(borrarSesion(config).length, 2);
+});
+
+test("La credencial de evals dice si además renovó los tokens OIDC", async () => {
+  const { buscar } = servidorFalso({
+    "/o/token/": () => Response.json({ access_token: "at-2", refresh_token: "rt-2", expires_in: 300 }),
+    "/api/platform/evals/token/": () => Response.json({ token: "jwt", expires_in: 300 }),
+  });
+  assert.deepEqual([(await credencialDeEvals(config, sesion(), buscar)).renovada,
+    (await credencialDeEvals(config, sesion({ atHasta: ahora() - 1 }), buscar)).renovada], [false, true]);
 });
