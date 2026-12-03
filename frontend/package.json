@@ -14,16 +14,16 @@
     "test": "tsc -p tests/tsconfig.json && node --test tests/dashboard.test.cjs tests/acceso.test.cjs"
   },
   "dependencies": {
-    "next": "16.4.3",
+    "next": "16.5.0",
     "react": "19.2.0",
     "react-dom": "19.2.0"
   },
   "devDependencies": {
-    "jsdom": "25.0.1",
-    "typescript": "5.9.3",
     "@types/node": "20.19.25",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
-    "openapi-typescript": "7.13.0"
+    "jsdom": "25.0.1",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
   }
 }
