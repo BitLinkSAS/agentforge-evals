@@ -13,7 +13,7 @@ nav .active {border-bottom:2px solid var(--brand);color:var(--ink)}
 h1,h2,h3,p {margin:0} h1 {font-size:clamp(24px,3vw,32px);letter-spacing:-.04em;line-height:1.2}h2 {font-size:20px;letter-spacing:-.025em}h3 {font-size:15px}
 p {margin:.55em 0;color:var(--muted)}small,label,.meta {font-size:13px;color:var(--muted)}small {display:block}
 .sectionHead,.meta,.pager {display:flex;align-items:center;justify-content:space-between;gap:12px}
-.filters {display:flex;gap:12px;flex-wrap:wrap;margin:24px 0}.filters label {display:grid;gap:4px}.filters input,.filters select {width:100%;max-width:220px;color:var(--ink)}
+.filters {display:flex;gap:12px;flex-wrap:wrap;margin:24px 0}.filters.buscar {margin:4px 0 16px;align-items:flex-end}small.situacion {display:inline-block;margin-left:8px;padding:1px 7px;border:1px solid var(--line,currentColor);border-radius:999px;font-size:12px;color:var(--muted)}.sectionHead h2 {overflow-wrap:normal;white-space:nowrap}.filters.buscar small {padding-bottom:10px}.filters label {display:grid;gap:4px}.filters input,.filters select {width:100%;max-width:220px;color:var(--ink)}
 .numbers,.panel {background:var(--surface);border:1px solid var(--line);border-radius:9px;margin:16px 0}
 .numbers {display:grid;grid-template-columns:repeat(4,1fr);padding:18px 0}.numbers>div {padding:0 18px;border-right:1px solid var(--line)}.numbers>div:last-child {border:0}
 .numbers b {font-size:32px;font-variant-numeric:tabular-nums;display:block;letter-spacing:-.04em}.numbers i {font-style:normal;font-size:15px;color:var(--muted)}

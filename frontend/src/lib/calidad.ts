@@ -20,7 +20,8 @@ export interface Calidad {
 
 /** Un agente registrado en AgentForge, tenga o no respuestas evaluadas. */
 export interface Registrado { id: string; nombre: string; cliente: string; estado: string }
-export interface Directorio { nombres: Record<string, string>; agentes: Registrado[] }
+/** `incompleto`: AgentForge no lo entregó; sólo se conoce a quien ya tiene evaluaciones. */
+export interface Directorio { nombres: Record<string, string>; agentes: Registrado[]; incompleto?: boolean }
 export const SIN_DIRECTORIO: Directorio = {nombres: {}, agentes: []};
 
 export type Estado = "bien" | "atencion" | "revisar" | "sin_datos";
@@ -83,19 +84,45 @@ export function estadoDe(c: Calidad): Estado {
 const GRAVEDAD: Record<Estado, number> = {revisar: 0, atencion: 1, bien: 2, sin_datos: 3};
 
 /**
+ * Los ids se comparan tal cual. AgentForge los emite siempre igual (el mismo UUID en
+ * minúsculas en el directorio y en la evidencia); unirlos «sin mayúsculas» mezclaría
+ * agentes o clientes distintos cuyo id sea texto libre.
+ */
+const clave = (tenant: string, agente: string) => tenant + "\n" + agente;
+
+/** Índice (cliente, agente) → registro: un agente sólo toma nombre y situación de su propio cliente. */
+export function indiceDeRegistrados(directorio: Directorio): Map<string, Registrado> {
+  return new Map(directorio.agentes.map(r => [clave(r.cliente, r.id), r]));
+}
+
+/** El registro de un agente en AgentForge, sólo si pertenece a ese cliente. */
+export function registradoDe(indice: Map<string, Registrado>, tenant: string, agente: string | null | undefined): Registrado | undefined {
+  return agente ? indice.get(clave(tenant, agente)) : undefined;
+}
+
+/**
  * Una fila por cliente: los que tienen respuestas y, con el directorio, también
  * los que aún no. Primero los que hay que revisar, luego los de más volumen y al
  * final los que no tienen ninguna respuesta en la selección.
  */
 export function porCliente(agentes: Agente[], directorio: Directorio = SIN_DIRECTORIO): FilaDeCliente[] {
-  const grupos = new Map<string, Agente[]>();
-  for (const tenant of Object.keys(directorio.nombres)) grupos.set(tenant, []);
-  for (const registrado of directorio.agentes) if (!grupos.has(registrado.cliente)) grupos.set(registrado.cliente, []);
-  for (const agente of agentes) grupos.set(agente.tenant, [...(grupos.get(agente.tenant) ?? []), agente]);
-  const nombre = (tenant: string) => directorio.nombres[tenant] || tenant;
+  const grupos = new Map<string, Agente[]>(), registrados = new Map<string, Registrado[]>();
+  const lista = <T,>(mapa: Map<string, T[]>, tenant: string) => {
+    let suya = mapa.get(tenant);
+    if (!suya) mapa.set(tenant, suya = []);
+    return suya;
+  };
+  for (const agente of agentes) lista(grupos, agente.tenant).push(agente);
+  for (const tenant of Object.keys(directorio.nombres)) lista(grupos, tenant);
+  // Los registrados se agrupan una vez: con miles de clientes no se recorre la lista entera por cada uno.
+  for (const registrado of directorio.agentes) {
+    lista(grupos, registrado.cliente);
+    lista(registrados, registrado.cliente).push(registrado);
+  }
+  const nombre = (tenant: string) => nombreDelCliente(tenant, directorio.nombres);
   const filas = [...grupos].map(([tenant, suyos]) => {
     const calidad = calidadDe(suyos), vistos = new Set(suyos.map(a => a.agent_id));
-    const sinEvaluar = directorio.agentes.filter(r => r.cliente === tenant && !vistos.has(r.id))
+    const sinEvaluar = (registrados.get(tenant) ?? []).filter(r => !vistos.has(r.id))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, "es") || a.id.localeCompare(b.id));
     return {tenant, agentes: suyos, sinEvaluar, ...calidad, estado: estadoDe(calidad),
       total: suyos.reduce((n, a) => n + a.total, 0), evaluadas: suyos.reduce((n, a) => n + a.evaluated, 0),
@@ -121,8 +148,19 @@ export function sinEvidencia(agentes: Agente[]): {metrica: string; respuestas: n
     .map(([metrica, c]) => ({metrica, respuestas: c.faltan})).sort((a, b) => a.metrica.localeCompare(b.metrica));
 }
 
+const llano = (texto: string) => texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/** Filtra la lista de clientes por nombre (sin tildes ni mayúsculas) y por si tienen respuestas. */
+export function filtrar(filas: FilaDeCliente[], nombres: Record<string, string>, texto: string,
+  mostrar: "todos" | "con" | "sin"): FilaDeCliente[] {
+  const busca = llano(texto);
+  return filas.filter(f => (mostrar === "todos" || (mostrar === "con") === f.total > 0)
+    && (!busca || llano(nombreDelCliente(f.tenant, nombres)).includes(busca) || f.tenant.toLowerCase().startsWith(busca)));
+}
+
 export const nombreCorto = (id: string | null | undefined) => id ? id.slice(0, 8) : "sin identificar";
 /** El nombre con que firmó sus respuestas; si no, el que tiene en AgentForge. */
 export const nombreDelAgente = (a: Pick<Agente, "agent_id" | "agent_name">, registrado?: Registrado) =>
   a.agent_name || registrado?.nombre || "Agente " + nombreCorto(a.agent_id);
-export const nombreDelCliente = (tenant: string, nombres: Record<string, string>) => nombres[tenant] || "Cliente " + nombreCorto(tenant);
+export const nombreDelCliente = (tenant: string, nombres: Record<string, string>) =>
+  nombres[tenant] || "Cliente " + nombreCorto(tenant);

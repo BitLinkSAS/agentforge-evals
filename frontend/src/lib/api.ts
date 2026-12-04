@@ -17,9 +17,11 @@ export async function directorio(signal: AbortSignal): Promise<Directorio> {
     const response = await fetch(ruta("/api/nombres"), {cache: "no-store", signal});
     const datos = response.ok ? await response.json() : null;
     return {nombres: datos && typeof datos.organizations === "object" && datos.organizations ? datos.organizations : {},
-      agentes: Array.isArray(datos?.agents) ? datos.agents : []};
-  } catch {
-    return {nombres: {}, agentes: []};
+      agentes: Array.isArray(datos?.agents) ? datos.agents : [], incompleto: !datos || datos.incomplete === true
+        || typeof datos.organizations !== "object" || !datos.organizations || !Array.isArray(datos.agents)};
+  } catch (error) {
+    // Una petición cancelada al salir de la vista no es un fallo de AgentForge.
+    return {nombres: {}, agentes: [], incompleto: !signal.aborted && !(error instanceof DOMException && error.name === "AbortError")};
   }
 }
 

@@ -189,7 +189,8 @@ test("Los nombres de las organizaciones se piden con el access token y sólo dej
     agents: [{ id: "a-1", name: " Ventas ", organization: "o-1", status: "draft", secreto: "no pasa" },
       { id: "a-2", organization: "o-2" }, { id: "a-3", name: "Sin organización" }, null] }) });
   const r = await nombresParaLaSesion(config, sesion(), buscar);
-  assert.deepEqual([r.nombres, r.cambio], [{ "o-1": "Tienda Norte" }, false]);
+  assert.deepEqual([r.nombres, r.cambio, r.incompleto], [{ "o-1": "Tienda Norte", "o-2": "" }, false, undefined],
+    "una organización sin nombre sigue contando como cliente");
   assert.deepEqual(r.agentes, [{ id: "a-1", cliente: "o-1", nombre: "Ventas", estado: "draft" },
     { id: "a-2", cliente: "o-2", nombre: "", estado: "" }]);
   assert.equal(llamadas[0].opciones.headers.Authorization, "Bearer at-1");
@@ -197,13 +198,16 @@ test("Los nombres de las organizaciones se piden con el access token y sólo dej
 
 test("Si AgentForge no entrega los nombres la consola sigue, y con el access token vencido renueva antes", async () => {
   const caido = servidorFalso({ "/api/platform/evals/organizaciones/": () => new Response("{}", { status: 404 }) });
-  assert.deepEqual((await nombresParaLaSesion(config, sesion(), caido.buscar)).nombres, {});
+  const aMedias = servidorFalso({ "/api/platform/evals/organizaciones/": () => Response.json({ organizations: [] }) });
+  assert.equal((await nombresParaLaSesion(config, sesion(), aMedias.buscar)).incompleto, true, "un 200 sin la lista de agentes no es un directorio vacío");
+  const sinDirectorio = await nombresParaLaSesion(config, sesion(), caido.buscar);
+  assert.deepEqual([sinDirectorio.nombres, sinDirectorio.incompleto], [{}, true], "se sabe que la lista no está completa");
   const sinRed = async () => { throw new Error("sin red"); };
   assert.deepEqual((await nombresParaLaSesion(config, sesion(), sinRed)).nombres, {});
 
   const { buscar, llamadas } = servidorFalso({
     "/o/token/": () => Response.json({ access_token: "at-2", refresh_token: "rt-2", expires_in: 300 }),
-    "/api/platform/evals/organizaciones/": () => Response.json({ organizations: [{ id: "o-1", name: "Norte" }] }),
+    "/api/platform/evals/organizaciones/": () => Response.json({ organizations: [{ id: "o-1", name: "Norte" }], agents: [] }),
   });
   const vieja = sesion({ atHasta: ahora() - 1, ev: { token: "jwt", hasta: ahora() + 200 } });
   const r = await nombresParaLaSesion(config, vieja, buscar);
@@ -216,7 +220,7 @@ test("Un access token rechazado al pedir los nombres se renueva una vez; sin ref
   const { buscar } = servidorFalso({
     "/o/token/": () => Response.json({ access_token: "at-2", refresh_token: "rt-2", expires_in: 300 }),
     "/api/platform/evals/organizaciones/": () => rechazos-- > 0 ? new Response("{}", { status: 401 })
-      : Response.json({ organizations: [{ id: "o-1", name: "Norte" }] }),
+      : Response.json({ organizations: [{ id: "o-1", name: "Norte" }], agents: [] }),
   });
   assert.deepEqual((await nombresParaLaSesion(config, sesion(), buscar)).nombres, { "o-1": "Norte" });
   const siempre401 = servidorFalso({ "/api/platform/evals/organizaciones/": () => new Response("{}", { status: 401 }) });

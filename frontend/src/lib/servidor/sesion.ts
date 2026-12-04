@@ -56,7 +56,7 @@ export async function credencialDeEvals(config: ConfigOidc, sesion: Sesion, busc
 
 /** Los nombres de las organizaciones y la lista de agentes, renovando antes el access token si hace falta. */
 export async function nombresParaLaSesion(config: ConfigOidc, sesion: Sesion, buscar: Buscar = fetch,
-  ahora = Math.floor(Date.now() / 1000)): Promise<{sesion: Sesion; nombres: Record<string, string>; agentes: AgenteRegistrado[]; cambio: boolean}> {
+  ahora = Math.floor(Date.now() / 1000)): Promise<{sesion: Sesion; nombres: Record<string, string>; agentes: AgenteRegistrado[]; incompleto?: boolean; cambio: boolean}> {
   // Al renovar se conserva el JWT de evals: sigue valiendo hasta su propio vencimiento.
   const renovada = async () => ({...await renovarUnaVez(config, sesion, buscar, ahora), ev: sesion.ev});
   let actual = sesion.atHasta - 15 > ahora ? sesion : await renovada();

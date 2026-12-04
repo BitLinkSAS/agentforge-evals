@@ -1,7 +1,7 @@
 // El semáforo y la agregación por cliente (src/lib/calidad.ts).
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { calidadDe, estadoDe, muestraDe, porCliente, sinEvidencia, nombreDelAgente, nombreDelCliente } = require("../build/test/lib/calidad.js");
+const { calidadDe, estadoDe, filtrar, muestraDe, indiceDeRegistrados, porCliente, registradoDe, sinEvidencia, nombreDelAgente, nombreDelCliente } = require("../build/test/lib/calidad.js");
 
 const m = (scored, mean, missing = 0) => ({ scored, mean, missing_evidence: missing, not_applicable: 0, other: 0 });
 const agente = (tenant, id, total, metrics, ultima = "2026-12-01T00:00:00+00:00") =>
@@ -60,6 +60,36 @@ test("Con el directorio salen todos los clientes y agentes; los que no tienen re
     ["nuevo", "sin_datos", 0, 0, ["n"]], ["sin-nombre", "sin_datos", 0, 0, ["h"]], ["vacio", "sin_datos", 0, 0, []]]);
   assert.equal(nombreDelAgente({ agent_id: "a", agent_name: null }, directorio.agentes[0]), "Ventas");
   assert.equal(nombreDelAgente({ agent_id: "a", agent_name: "Firmado" }, directorio.agentes[0]), "Firmado");
+});
+
+test("Un agente sólo toma nombre y situación de su registro en ese mismo cliente", () => {
+  const directorio = { nombres: { a: "A", b: "B" }, agentes: [{ id: "x", nombre: "De B", cliente: "b", estado: "draft" }] };
+  const indice = indiceDeRegistrados(directorio);
+  assert.equal(registradoDe(indice, "a", "x"), undefined);
+  assert.equal(registradoDe(indice, "b", "x").nombre, "De B");
+  assert.equal(registradoDe(indice, "b", null), undefined);
+  const filas = porCliente([agente("a", "x", 2, { grounded_response: m(2, 1) })], directorio);
+  assert.deepEqual(filas.map(f => [f.tenant, f.agentes.length, f.sinEvaluar.length]), [["a", 1, 0], ["b", 0, 1]]);
+});
+
+test("Dos ids que sólo difieren en mayúsculas son dos agentes: no se mezclan sus números", () => {
+  const filas = porCliente([agente("t", "Ventas", 4, { grounded_response: m(4, 1) }),
+    agente("t", "ventas", 2, { grounded_response: m(2, 0) }), agente("T", "x", 1, {})]);
+  assert.deepEqual(filas.map(f => [f.tenant, f.agentes.map(a => a.agent_id)]), [["t", ["Ventas", "ventas"]], ["T", ["x"]]]);
+});
+
+test("Un cliente sin nombre sigue en la lista, con su id corto", () => {
+  const filas = porCliente([], { nombres: { "12345678-aaaa": "" }, agentes: [] });
+  assert.deepEqual(filas.map(f => [f.tenant, f.estado]), [["12345678-aaaa", "sin_datos"]]);
+  assert.equal(nombreDelCliente("12345678-aaaa", { "12345678-aaaa": "" }), "Cliente 12345678");
+});
+
+test("La lista se filtra por nombre sin tildes ni mayúsculas y por si tiene respuestas", () => {
+  const nombres = { a: "Clínica Sonrisa", b: "Mercado Brisario" };
+  const filas = porCliente([agente("a", "x", 3, { grounded_response: m(3, 1) })], { nombres, agentes: [] });
+  const ids = (texto, mostrar) => filtrar(filas, nombres, texto, mostrar).map(f => f.tenant);
+  assert.deepEqual([ids("", "todos"), ids("clinica", "todos"), ids(" BRIS ", "todos"), ids("", "con"), ids("", "sin"), ids("clinica", "sin")],
+    [["a", "b"], ["a"], ["b"], ["a"], ["b"], []]);
 });
 
 test("Las comprobaciones que nunca puntuaron por falta de referencia van aparte", () => {

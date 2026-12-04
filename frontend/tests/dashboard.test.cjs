@@ -131,8 +131,10 @@ function consola(pedidos = [], registrados = []) {
     pedidos.push(path);
     if (path.startsWith("/api/nombres")) return Response.json({ organizations: { "org-norte": "Tienda Norte" }, agents: registrados });
     if (path.startsWith("/api/evaluations/agents")) {
-      const org = new URL(path, "http://x").searchParams.get("org");
-      return Response.json({ items: agentes.filter(a => !org || a.tenant === org) });
+      const consulta = new URL(path, "http://x").searchParams, org = consulta.get("org");
+      // En «histórico» sólo Ventas tiene respuestas: los filtros cambian de verdad lo que llega.
+      return Response.json({ items: agentes.filter(a => (!org || a.tenant === org)
+        && (consulta.get("mode") !== "historical" || a.agent_id === "ag-ventas")) });
     }
     return Response.json(path.includes("/summary") ? summary() : { items: [], next_cursor: null });
   };
@@ -161,11 +163,69 @@ test("También salen los clientes y agentes que aún no tienen conversaciones ev
     ["Cliente org-sur", "1", "6", "50 %", "Revisar"],
     ["Tienda Norte", "3", "10", "100 %", "Bien"],
     ["Cliente org-nuev", "1", "0", "—", "Sin conversaciones evaluadas"]]);
-  assert.match(document.body.textContent, /3 clientes · 5 agentes · 16 respuestas · 2 clientes con evaluaciones/);
+  assert.match(document.body.textContent, /3 clientes · 5 agentes · 16 respuestas · 2 clientes con respuestas evaluadas/);
+
+  assert.equal(document.querySelector("[role=alert]"), null, "con el directorio completo no hay aviso");
 
   await click("Tienda Norte");
   assert.deepEqual(filas().map(f => [f[0], f[1], f[8]]), [["Ventas", "8", "Bien"], ["Cobros", "2", "Bienpocas respuestas"],
-    ["Postventa · borrador", "0", "Sin conversaciones evaluadas"]]);
+    ["Postventaborrador", "0", "Sin conversaciones evaluadas"]]);
+});
+
+const elegirEn = async (etiqueta, valor) => {
+  const campo = [...document.querySelectorAll("label")].find(l => l.textContent.startsWith(etiqueta)).querySelector("select,input");
+  await act(async () => {
+    const tipo = campo.tagName === "SELECT" ? window.HTMLSelectElement : window.HTMLInputElement;
+    Object.getOwnPropertyDescriptor(tipo.prototype, "value").set.call(campo, valor);
+    campo.dispatchEvent(new window.Event(campo.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+  });
+};
+
+test("Al cambiar el origen, quien se queda sin respuestas pasa al final y su agente se puede abrir", async () => {
+  await mount(consola([], [
+    { id: "ag-ventas", nombre: "Ventas", cliente: "org-norte", estado: "active" },
+    { id: "ag-cobros", nombre: "Cobros", cliente: "org-norte", estado: "subscription_paused" },
+    { id: "ag-citas", nombre: "Citas", cliente: "org-sur", estado: "training" }]), null);
+  await elegirEn("Origen", "historical");
+  assert.deepEqual(filas().map(f => [f[0], f[1], f[2], f[8]]), [
+    ["Tienda Norte", "2", "8", "Bien"], ["Cliente org-sur", "1", "0", "Sin conversaciones evaluadas"]]);
+  assert.match(document.body.textContent, /1 clientes con respuestas evaluadas/);
+
+  await elegirEn("Buscar cliente", "TIENDA");
+  assert.deepEqual(filas().map(f => f[0]), ["Tienda Norte"]);
+  assert.match(document.body.textContent, /Mostrando 1 de 2/);
+  await elegirEn("Mostrar", "sin");
+  assert.equal(filas().length, 0);
+  assert.match(document.body.textContent, /Ningún cliente coincide/);
+  await elegirEn("Buscar cliente", "");
+  assert.deepEqual(filas().map(f => f[0]), ["Cliente org-sur"]);
+
+  await elegirEn("Mostrar", "todos");
+  await click("Tienda Norte");
+  assert.deepEqual(filas().map(f => [f[0], f[1], f[8]]), [["Ventas", "8", "Bien"],
+    ["Cobrospausado por suscripción", "0", "Sin conversaciones evaluadas"]]);
+  await click("Cobros");
+  assert.equal(document.querySelector("h1").textContent, "Cobros");
+  assert.match(document.body.textContent, /existe en AgentForge, pero no llegó ninguna respuesta/);
+  assert.equal(window.location.search, "?cliente=org-norte&agente=ag-cobros&origen=historical");
+});
+
+test("Con cientos de clientes se pinta una tanda y el resto con «Ver más»", async () => {
+  const normal = consola();
+  const organizations = Object.fromEntries(Array.from({ length: 250 }, (_, i) => ["org-" + String(i).padStart(3, "0"), "Cliente " + i]));
+  await mount(path => path.startsWith("/api/nombres") ? Response.json({ organizations, agents: [] }) : normal(path), null);
+  assert.equal(filas().length, 100);
+  await click("Ver 100 más");
+  assert.equal(filas().length, 200);
+  assert.match(document.body.textContent, /252 clientes/);
+});
+
+test("Si AgentForge no entrega el directorio se avisa: la lista no pasa por completa", async () => {
+  const normal = consola();
+  await mount(path => path.startsWith("/api/nombres")
+    ? Response.json({ organizations: {}, agents: [], incomplete: true }) : normal(path), null);
+  assert.equal(filas().length, 2);
+  assert.match(document.querySelector("[role=alert]").textContent, /No se pudo traer de AgentForge la lista completa/);
 });
 
 test("De un cliente a sus agentes, y de un agente a sus respuestas con la organización fijada", async () => {

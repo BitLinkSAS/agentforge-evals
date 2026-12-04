@@ -18,11 +18,11 @@ export async function GET(req: NextRequest) {
   if (!sesion) return json({detail: "Inicia sesión con tu cuenta de AgentForge.", login: "/api/auth/login"}, 401);
   try {
     const r = await nombresParaLaSesion(config, sesion);
-    return json({organizations: r.nombres, agents: r.agentes}, 200, r.cambio ? cookiesDeSesion(r.sesion, config, {oidc: true}) : []);
+    return json({organizations: r.nombres, agents: r.agentes, incomplete: r.incompleto === true}, 200, r.cambio ? cookiesDeSesion(r.sesion, config, {oidc: true}) : []);
   } catch (error) {
     if (error instanceof ErrorDeAcceso && error.codigo === "sesion_vencida") {
       return json({detail: error.message, login: "/api/auth/login"}, 401, borrarSesion(config));
     }
-    return json({organizations: {}, agents: []});
+    return json({organizations: {}, agents: [], incomplete: true});
   }
 }
