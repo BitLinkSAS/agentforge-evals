@@ -67,7 +67,9 @@ class Servicio(unittest.TestCase):
         self.assertEqual(result["jobs"][1]["results"][0]["state"],"missing_evidence")
         self.assertNotIn("reference_context_ids",result["evidence"])
         self.assertEqual(Store(self.store.path).path,self.store.path)
-        self.assertEqual(self.read("/v1/summary")["verdict_states"],{"scored":2})
+        # Vale el veredicto vigente de cada métrica: las dos de recuperación las reemplaza el perfil
+        # con referencias; las demás del perfil por defecto siguen contando.
+        self.assertEqual(self.read("/v1/summary")["verdict_states"],{"scored":2,"missing_evidence":7,"not_applicable":1})
 
     def test_presupuesto_online_regresion_y_muestreo(self):
         first = self.post(self.run_input("p1"),"production").json()

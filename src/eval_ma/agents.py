@@ -1,8 +1,8 @@
 """Calidad por organización y agente: la vista «todos los clientes» de la consola.
 
-Una fila por (organización, agente) con sus comprobaciones agregadas. Vive
-aparte de `reporting` y de `contracts` para poder publicarse sin tocar las
-métricas: sólo lee `runs` y el resultado de la evaluación más reciente.
+Una fila por (organización, agente) con sus comprobaciones agregadas. Sólo
+lee `runs` y los veredictos vigentes de cada métrica, con la misma regla que el
+resumen (`reporting.VERDICTS`): el último trabajo terminado que calculó esa métrica.
 """
 from collections import OrderedDict
 from math import ceil
@@ -12,8 +12,8 @@ from threading import Lock
 from pydantic import BaseModel
 
 from .otlp import project
+from .reporting import EVALUATED, VERDICTS
 
-LATEST = "LEFT JOIN jobs j ON j.id=(SELECT MAX(id) FROM jobs WHERE run=r.id)"
 NAME_KEYS = ("agentforge.agent_name", "agent_name", "name")
 
 
@@ -93,12 +93,11 @@ def _name(raw, agent_id):
 
 
 def quality(db, where, args):
-    base = " FROM runs r "+LATEST+" WHERE "+where
+    base = " FROM runs r WHERE "+where
     groups = {}
     for row in db.execute("""SELECT r.tenant, r.agent_id, count(*) total, max(r.recorded_at) last_recorded_at,
         max(r.id) last_id, count(r.cost) cost_known, sum(r.cost) cost_usd,
-        count(*) FILTER (WHERE j.status='done' AND EXISTS(SELECT 1 FROM json_each(j.results)
-        WHERE json_extract(value,'$.state')='scored')) evaluated"""+base+" GROUP BY r.tenant, r.agent_id", args):
+        count(*) FILTER (WHERE """+EVALUATED+""") evaluated"""+base+" GROUP BY r.tenant, r.agent_id", args):
         item = dict(row)
         item.update(durations=[], metrics={}, agent_name=None)
         groups[(row["tenant"], row["agent_id"])] = item
@@ -109,8 +108,8 @@ def quality(db, where, args):
         if (row["tenant"], row["agent_id"]) in groups:
             groups[(row["tenant"], row["agent_id"])]["durations"].append(row["duration_ms"])
     for row in db.execute("""SELECT r.tenant, r.agent_id, json_extract(v.value,'$.metric') metric,
-        json_extract(v.value,'$.state') state, count(*) n, sum(json_extract(v.value,'$.score')) total
-        FROM runs r """+LATEST+" JOIN json_each(j.results) v WHERE "+where+" GROUP BY 1,2,3,4", args):
+        json_extract(v.value,'$.state') state, count(*) n, sum(json_extract(v.value,'$.score')) total"""
+        + VERDICTS+where+" GROUP BY 1,2,3,4", args):
         if not isinstance(row["metric"], str) or (row["tenant"], row["agent_id"]) not in groups:
             continue
         stats = groups[(row["tenant"], row["agent_id"])]["metrics"].setdefault(
