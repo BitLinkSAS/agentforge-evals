@@ -12,7 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from . import agents, reporting
+from . import agents, observability, reporting
 from .auth import Authenticator, Principal
 from .annotations import preview
 from .contracts import (Detail, Evidence, LabelReceipt, LabelRequest, Mode, Page, Profile, Receipt, Regression,
@@ -158,6 +158,20 @@ def create_app(store=None, keys=None, sample_rate=None, daily_cap=None, token_se
         with api.state.db.connection() as db:
             db.execute("BEGIN")
             return agents.quality(db,*query)
+
+    @api.get("/v1/observability",response_model=observability.Observability)
+    def observe(org: str | None=Depends(reader), mode: Mode | None=None, agent: str | None=None,
+                since: date | None=None, until: date | None=None):
+        """Serie diaria por organización y agente para la vista de observabilidad."""
+        if since and until and until <= since:
+            raise HTTPException(422,"El fin del período debe ser posterior al inicio")
+        end = until.isoformat() if until else None
+        where, args = reporting.filters(org,mode,None,agent,since.isoformat() if since else None,end)
+        # Versiones y nombres miran también antes del período: un despliegue se reconoce frente a lo anterior.
+        agents_where, agents_args = reporting.filters(org,mode,None,agent,None,end)
+        with api.state.db.connection() as db:
+            db.execute("BEGIN")
+            return observability.collect(db,where,args,agents_where,agents_args,org)
 
     @api.get("/v1/operations")
     def operations(org: str | None=Depends(reader)):

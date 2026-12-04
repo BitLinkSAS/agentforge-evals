@@ -80,6 +80,9 @@ export function LineChart({labels, series, height = 220, fmt, yMin, yMax, thresh
       {markers.map((m, k) => <g key={k} className={s.marker}><line x1={x(m.index)} x2={x(m.index)} y1={M.t} y2={M.t + ih} />
         <rect x={x(m.index) - 4} y={M.t - 4} width={8} height={8} transform={`rotate(45 ${x(m.index)} ${M.t})`}><title>{m.label}</title></rect></g>)}
       {series.map(sr => <path key={sr.key} d={pathOf(sr.values)} fill="none" stroke={sr.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />)}
+      {/* Un valor sin vecinos no dibuja línea: se marca con un punto para que se vea. */}
+      {series.map(sr => sr.values.map((v, i) => v != null && sr.values[i - 1] == null && sr.values[i + 1] == null &&
+        <circle key={sr.key + i} cx={x(i)} cy={y(v)} r={3} fill={sr.color} />))}
       {hover != null && <g>
         <line className={s.cross} x1={x(hover)} x2={x(hover)} y1={M.t} y2={M.t + ih} />
         {series.map(sr => sr.values[hover] != null && <circle key={sr.key} cx={x(hover)} cy={y(sr.values[hover]!)} r={4.5} fill={sr.color} className={s.ring} />)}
@@ -88,7 +91,7 @@ export function LineChart({labels, series, height = 220, fmt, yMin, yMax, thresh
         <text key={i} x={x(i)} y={height - 6} textAnchor="middle">{l}</text>)}</g>
       <rect x={M.l} y={M.t} width={iw} height={ih} fill="transparent" onMouseMove={e => setHover(xIndex(e, n, iw, false))} onMouseLeave={() => setHover(null)} />
     </svg>
-    {hover != null && <Tip x={x(hover)} w={w} title={labels[hover] + (markers.filter(m => m.index === hover).map(m => " · despliegue " + m.label).join(""))}
+    {hover != null && <Tip x={x(hover)} w={w} title={labels[hover] + (markers.filter(m => m.index === hover).map(m => " · " + m.label).join(""))}
       rows={series.map(sr => ({label:sr.label, color:sr.color, value:sr.values[hover] == null ? "—" : fmt(sr.values[hover]!)}))} />}
   </div>;
 }

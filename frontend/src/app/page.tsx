@@ -118,7 +118,7 @@ function Dashboard({usuario}: {usuario?: Usuario}) {
       <button onClick={()=>{setDark(!dark);localStorage.setItem("bitlink-theme",dark?"light":"dark");}}>Tema {dark?"claro":"oscuro"}</button></div></header>
     <main><nav aria-label="Vistas"><button className={sitio.vista==="clientes"?"active":""} onClick={()=>ir({vista:"clientes",periodo:sitio.periodo,origen:sitio.origen})}>Clientes</button>
       <button className={sitio.vista==="tecnico"?"active":""} onClick={()=>ir({...sitio,vista:"tecnico"})}>Registro técnico</button>
-      <a href={ruta("/observabilidad")}>Observabilidad (demo)</a><span className="hueco"/><button onClick={()=>refresh(n=>n+1)}>Actualizar</button></nav>
+      <a href={ruta("/observabilidad")}>Observabilidad</a><span className="hueco"/><button onClick={()=>refresh(n=>n+1)}>Actualizar</button></nav>
     {sitio.vista==="clientes"
       ? <Clientes lugar={sitio} ir={l=>ir({vista:"clientes",...l})} epoch={epoch}
           registro={(org,agente,origen,periodo)=><Registro key={org+"/"+agente+"/"+origen+"/"+periodo} epoch={epoch} fijo={{org,agente,origen,periodo}}/>}/>

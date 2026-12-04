@@ -34,6 +34,122 @@
         "title": "AgentCounts",
         "type": "object"
       },
+      "AgentDay": {
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "cached_input_tokens": {
+            "title": "Cached Input Tokens",
+            "type": "integer"
+          },
+          "cost_known": {
+            "title": "Cost Known",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "critical": {
+            "title": "Critical",
+            "type": "integer"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "judge_calls": {
+            "title": "Judge Calls",
+            "type": "integer"
+          },
+          "judge_input_tokens": {
+            "title": "Judge Input Tokens",
+            "type": "integer"
+          },
+          "judge_output_tokens": {
+            "title": "Judge Output Tokens",
+            "type": "integer"
+          },
+          "latency": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Latency",
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricDay"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "resolved": {
+            "title": "Resolved",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "safety_reviewed": {
+            "title": "Safety Reviewed",
+            "type": "integer"
+          },
+          "tenant": {
+            "title": "Tenant",
+            "type": "string"
+          },
+          "tokens_known": {
+            "title": "Tokens Known",
+            "type": "integer"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tenant",
+          "agent_id",
+          "day",
+          "runs",
+          "verified",
+          "resolved",
+          "safety_reviewed",
+          "critical",
+          "cost_known",
+          "cost_usd",
+          "tokens_known",
+          "input_tokens",
+          "output_tokens",
+          "cached_input_tokens",
+          "judge_calls",
+          "judge_input_tokens",
+          "judge_output_tokens",
+          "latency",
+          "metrics"
+        ],
+        "title": "AgentDay",
+        "type": "object"
+      },
       "AgentQuality": {
         "properties": {
           "agent_id": {
@@ -785,6 +901,37 @@
         "title": "MetricChange",
         "type": "object"
       },
+      "MetricDay": {
+        "properties": {
+          "missing_evidence": {
+            "default": 0,
+            "title": "Missing Evidence",
+            "type": "integer"
+          },
+          "not_applicable": {
+            "default": 0,
+            "title": "Not Applicable",
+            "type": "integer"
+          },
+          "other": {
+            "default": 0,
+            "title": "Other",
+            "type": "integer"
+          },
+          "scored": {
+            "default": 0,
+            "title": "Scored",
+            "type": "integer"
+          },
+          "sum": {
+            "default": 0.0,
+            "title": "Sum",
+            "type": "number"
+          }
+        },
+        "title": "MetricDay",
+        "type": "object"
+      },
       "MetricStats": {
         "properties": {
           "mean": {
@@ -820,6 +967,111 @@
           }
         },
         "title": "MetricStats",
+        "type": "object"
+      },
+      "Observability": {
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/ObservedAgent"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/AgentDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "latency_bounds_ms": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Latency Bounds Ms",
+            "type": "array"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/RecentRun"
+            },
+            "title": "Recent",
+            "type": "array"
+          }
+        },
+        "required": [
+          "latency_bounds_ms",
+          "agents",
+          "days",
+          "recent"
+        ],
+        "title": "Observability",
+        "type": "object"
+      },
+      "ObservedAgent": {
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "regressions": {
+            "items": {
+              "$ref": "#/components/schemas/RegressionSeen"
+            },
+            "title": "Regressions",
+            "type": "array"
+          },
+          "tenant": {
+            "title": "Tenant",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionSeen"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tenant",
+          "agent_id",
+          "agent_name",
+          "model",
+          "versions",
+          "regressions"
+        ],
+        "title": "ObservedAgent",
         "type": "object"
       },
       "Page": {
@@ -956,6 +1208,133 @@
           "sampling"
         ],
         "title": "Receipt",
+        "type": "object"
+      },
+      "RecentRun": {
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "application_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Application Version"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "critical_incident": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Critical Incident"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Scores",
+            "type": "object"
+          },
+          "task_verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Verified"
+          },
+          "tenant": {
+            "title": "Tenant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenant",
+          "agent_id",
+          "recorded_at",
+          "application_version",
+          "duration_ms",
+          "cost_usd",
+          "input_tokens",
+          "output_tokens",
+          "task_verified",
+          "critical_incident",
+          "scores"
+        ],
+        "title": "RecentRun",
         "type": "object"
       },
       "Regression": {
@@ -1168,6 +1547,58 @@
           "tag"
         ],
         "title": "RegressionRequest",
+        "type": "object"
+      },
+      "RegressionSeen": {
+        "properties": {
+          "config_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Hash"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "id",
+          "tag",
+          "status",
+          "verdict",
+          "config_hash",
+          "updated"
+        ],
+        "title": "RegressionSeen",
         "type": "object"
       },
       "Result": {
@@ -1754,6 +2185,41 @@
         ],
         "title": "VersionCounts",
         "type": "object"
+      },
+      "VersionSeen": {
+        "properties": {
+          "first_seen": {
+            "title": "First Seen",
+            "type": "string"
+          },
+          "last_seen": {
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "version",
+          "first_seen",
+          "last_seen",
+          "runs"
+        ],
+        "title": "VersionSeen",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -1988,6 +2454,130 @@
           }
         ],
         "summary": "Label"
+      }
+    },
+    "/v1/observability": {
+      "get": {
+        "description": "Serie diaria por organización y agente para la vista de observabilidad.",
+        "operationId": "observe_v1_observability_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "historical",
+                    "production",
+                    "regression"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mode"
+            }
+          },
+          {
+            "in": "query",
+            "name": "agent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Observability"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Observe"
       }
     },
     "/v1/operations": {

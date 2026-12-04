@@ -28,6 +28,7 @@ Abrir [el panel](http://127.0.0.1:3017) o [la referencia interactiva de la API](
 | `GET /v1/runs/{id}/evidence` | Bytes recibidos y ETag con el SHA-256 |
 | `GET /v1/runs/{id}/evaluations/{jid}/annotations?platform=opik\|phoenix` | Prepara cuerpos de anotación y motivos de omisión por métrica. La entrega a una instancia externa es una integración posterior |
 | `GET /v1/summary` | Indicadores y denominadores para el tablero o BI. Misma selección que el listado |
+| `GET /v1/observability` | Serie diaria por organización, agente y día UTC: volumen, consumo, latencia en histograma (cubetas del 15 %), llamadas al juez y veredictos vigentes; además versiones, regresiones y las 100 ejecuciones más recientes. Alimenta la vista `/observabilidad` de la consola |
 | `POST /v1/regressions` | Encola la regresión de una carpeta exportada de la organización del token. `GET /v1/regressions/{id}` da el estado y el veredicto (`passed`, `failed`, `worse` frente a la versión anterior) |
 | `POST /v1/labels` | Etiqueta humana `task_verified` de ejecuciones archivadas, sin tocar la evidencia |
 | `GET /v1/operations` | Cola por estado, antigüedad del primer trabajo pendiente y decisiones de muestreo por organización |

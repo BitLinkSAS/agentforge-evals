@@ -61,6 +61,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/observability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Observe
+         * @description Serie diaria por organización y agente para la vista de observabilidad.
+         */
+        get: operations["observe_v1_observability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operations": {
         parameters: {
             query?: never;
@@ -232,6 +252,51 @@ export interface components {
             };
             /** Total */
             total: number;
+        };
+        /** AgentDay */
+        AgentDay: {
+            /** Agent Id */
+            agent_id: string | null;
+            /** Cached Input Tokens */
+            cached_input_tokens: number;
+            /** Cost Known */
+            cost_known: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Critical */
+            critical: number;
+            /** Day */
+            day: string;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Judge Calls */
+            judge_calls: number;
+            /** Judge Input Tokens */
+            judge_input_tokens: number;
+            /** Judge Output Tokens */
+            judge_output_tokens: number;
+            /** Latency */
+            latency: {
+                [key: string]: number;
+            };
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["MetricDay"];
+            };
+            /** Output Tokens */
+            output_tokens: number;
+            /** Resolved */
+            resolved: number;
+            /** Runs */
+            runs: number;
+            /** Safety Reviewed */
+            safety_reviewed: number;
+            /** Tenant */
+            tenant: string;
+            /** Tokens Known */
+            tokens_known: number;
+            /** Verified */
+            verified: number;
         };
         /** AgentQuality */
         AgentQuality: {
@@ -510,6 +575,34 @@ export interface components {
             /** Delta */
             delta: number;
         };
+        /** MetricDay */
+        MetricDay: {
+            /**
+             * Missing Evidence
+             * @default 0
+             */
+            missing_evidence: number;
+            /**
+             * Not Applicable
+             * @default 0
+             */
+            not_applicable: number;
+            /**
+             * Other
+             * @default 0
+             */
+            other: number;
+            /**
+             * Scored
+             * @default 0
+             */
+            scored: number;
+            /**
+             * Sum
+             * @default 0
+             */
+            sum: number;
+        };
         /** MetricStats */
         MetricStats: {
             /** Mean */
@@ -534,6 +627,32 @@ export interface components {
              * @default 0
              */
             scored: number;
+        };
+        /** Observability */
+        Observability: {
+            /** Agents */
+            agents: components["schemas"]["ObservedAgent"][];
+            /** Days */
+            days: components["schemas"]["AgentDay"][];
+            /** Latency Bounds Ms */
+            latency_bounds_ms: number[];
+            /** Recent */
+            recent: components["schemas"]["RecentRun"][];
+        };
+        /** ObservedAgent */
+        ObservedAgent: {
+            /** Agent Id */
+            agent_id: string | null;
+            /** Agent Name */
+            agent_name: string | null;
+            /** Model */
+            model: string | null;
+            /** Regressions */
+            regressions: components["schemas"]["RegressionSeen"][];
+            /** Tenant */
+            tenant: string;
+            /** Versions */
+            versions: components["schemas"]["VersionSeen"][];
         };
         /** Page */
         Page: {
@@ -579,6 +698,35 @@ export interface components {
             sampling: string;
             /** Sha256 */
             sha256: string;
+        };
+        /** RecentRun */
+        RecentRun: {
+            /** Agent Id */
+            agent_id: string | null;
+            /** Application Version */
+            application_version: string | null;
+            /** Cost Usd */
+            cost_usd: number | null;
+            /** Critical Incident */
+            critical_incident: boolean | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Id */
+            id: number;
+            /** Input Tokens */
+            input_tokens: number | null;
+            /** Output Tokens */
+            output_tokens: number | null;
+            /** Recorded At */
+            recorded_at: string;
+            /** Scores */
+            scores: {
+                [key: string]: number;
+            };
+            /** Task Verified */
+            task_verified: boolean | null;
+            /** Tenant */
+            tenant: string;
         };
         /** Regression */
         Regression: {
@@ -642,6 +790,21 @@ export interface components {
             slug: string;
             /** Tag */
             tag: string;
+        };
+        /** RegressionSeen */
+        RegressionSeen: {
+            /** Config Hash */
+            config_hash: string | null;
+            /** Id */
+            id: number;
+            /** Status */
+            status: string;
+            /** Tag */
+            tag: string;
+            /** Updated */
+            updated: string;
+            /** Verdict */
+            verdict: string | null;
         };
         /** Result */
         Result: {
@@ -845,6 +1008,17 @@ export interface components {
             /** Version */
             version: string | null;
         };
+        /** VersionSeen */
+        VersionSeen: {
+            /** First Seen */
+            first_seen: string;
+            /** Last Seen */
+            last_seen: string;
+            /** Runs */
+            runs: number;
+            /** Version */
+            version: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -931,6 +1105,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabelReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    observe_v1_observability_get: {
+        parameters: {
+            query?: {
+                mode?: ("historical" | "production" | "regression") | null;
+                agent?: string | null;
+                since?: string | null;
+                until?: string | null;
+                org?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Observability"];
                 };
             };
             /** @description Validation Error */

@@ -8,6 +8,6 @@
     "noEmit": false,
     "incremental": false
   },
-  "include": ["../src/app/page.tsx", "../src/lib/servidor/*.ts"],
+  "include": ["../src/app/page.tsx", "../src/lib/servidor/*.ts", "../src/lib/observabilidad.ts"],
   "exclude": ["../node_modules", "../build"]
 }

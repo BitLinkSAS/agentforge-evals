@@ -7,7 +7,7 @@ import { credencialDeEvals } from "@/lib/servidor/sesion";
 
 export const dynamic = "force-dynamic";
 const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
-const RUTAS = /^(summary|agents|runs|runs\/[1-9]\d*(\/evidence)?)$/;
+const RUTAS = /^(summary|agents|observability|runs|runs\/[1-9]\d*(\/evidence)?)$/;
 
 // Intermediario de lectura. En modo local, la validación en 127.0.0.1 con
 // EVAL_UI_KEY. En modo oidc, la consola publicada: el JWT de plataforma que
