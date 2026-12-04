@@ -21,6 +21,14 @@ class Conflict(ValueError):
     pass
 
 
+def judgeable(fields):
+    """El juez sólo puede opinar con respuesta y contextos dentro de su límite: sin ellos no se gasta tope."""
+    response, contexts = fields.get("response"), fields.get("contexts")
+    if not isinstance(response, str) or not response.strip() or not isinstance(contexts, list) or not contexts:
+        return False
+    return len(json.dumps({"response": response, "contexts": contexts}, ensure_ascii=False)) <= 16000
+
+
 class Limit(ValueError):
     pass
 
@@ -76,7 +84,8 @@ class Store:
         finally:
             db.close()
 
-    def ingest(self, tenant, mode, raw, rate, daily_cap, default_profile):
+    def ingest(self, tenant, mode, raw, rate, daily_cap, default_profile, auto_judge=None):
+        """`auto_judge`: (perfil, configuración, tope diario) para pedir también el juez, o None."""
         record = Record(raw)
         fields = record.fields()
         # Se rechazan infinitos por desbordamiento y sustitutos Unicode sin pareja.
@@ -107,6 +116,13 @@ class Store:
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",(tenant,row.run_id,mode,row.agent_id,row.application_version,stamp,
                 row.duration_ms,row.task_verified,row.critical_incident,digest,raw,canonical(usage),sampling,app["cost_usd"],app["estimated"])).lastrowid
             job_id = self.enqueue(db,rid,default_profile,None,0,tenant) if sampling == "selected" else None
+            if auto_judge and mode == "production" and sampling == "selected" and judgeable(fields):
+                profile, config, cap = auto_judge
+                try:
+                    self.enqueue(db,rid,profile,config,cap,tenant)
+                except ValueError:
+                    # Tope del día agotado (Limit): la respuesta se archiva y evalúa igual, sin juez.
+                    pass
             return dict(id=rid,sha256=digest,job_id=job_id,sampling=sampling)
 
     def enqueue(self, db, rid, profile, judge, judge_cap, tenant):

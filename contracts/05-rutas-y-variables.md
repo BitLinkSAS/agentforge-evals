@@ -72,5 +72,6 @@ interno del compose, `manage.py check` avisa con `evals.W002`.
 | `EVALS_JOURNAL_DIR` | `/data/regresiones` en la imagen | Diario de las regresiones |
 | `EVAL_REGRESSION_TOLERANCE` | `0.05` | Caída de una métrica frente a la versión anterior que se considera ruido |
 | `EVAL_JUDGE_*` | tope 0 | Juez opcional; ver el README |
+| `EVAL_JUDGE_AUTO` | apagado | Pide el juez para cada ejecución de producción con contexto, bajo `EVAL_JUDGE_DAILY_CAP` |
 
 Arrancar sin ninguna credencial configurada falla: evals no arranca abierto.

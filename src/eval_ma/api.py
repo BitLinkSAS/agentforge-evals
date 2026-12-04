@@ -25,6 +25,8 @@ from .store import Conflict, Limit, database
 
 auth = HTTPBearer(auto_error=False)
 MAX_BYTES = 2_000_000
+# Mismo perfil que la petición manual documentada: si ya se juzgó, pedirlo otra vez devuelve ese trabajo.
+AUTO_JUDGE_PROFILE = Profile.model_validate({"revision": "respaldo-1", "metrics": ["judge"]})
 
 
 def create_app(store=None, keys=None, sample_rate=None, daily_cap=None, token_seed=None, jwt_issuer=None, jwks=None,
@@ -47,6 +49,13 @@ def create_app(store=None, keys=None, sample_rate=None, daily_cap=None, token_se
         app.state.profile = Profile.model_validate_json(os.getenv("EVAL_DEFAULT_PROFILE","{}"))
         if "judge" in app.state.profile.metrics or not 0 <= app.state.rate <= 1 or app.state.cap < 0:
             raise ValueError("Configuración automática inválida")
+        # Juez automático: explícito (EVAL_JUDGE_AUTO) y siempre bajo el tope diario por organización.
+        app.state.auto_judge = None
+        if os.getenv("EVAL_JUDGE_AUTO","").strip().lower() in ("1","true","yes","si","sí"):
+            judge_config, judge_cap = configuration(), int(os.getenv("EVAL_JUDGE_DAILY_CAP","0"))
+            if judge_config is None or judge_cap <= 0:
+                raise ValueError("EVAL_JUDGE_AUTO requiere EVAL_JUDGE_URL, EVAL_JUDGE_MODEL y un tope mayor que cero")
+            app.state.auto_judge = (AUTO_JUDGE_PROFILE, judge_config, judge_cap)
         yield
 
     api = FastAPI(title="Bitlink · Evaluación de agentes",version="0.2.0",lifespan=lifespan)
@@ -120,7 +129,8 @@ def create_app(store=None, keys=None, sample_rate=None, daily_cap=None, token_se
                 raise HTTPException(413,"La evidencia excede 2 MB")
             raw.extend(chunk)
         try:
-            return await run_in_threadpool(api.state.db.ingest,org,mode,bytes(raw),api.state.rate,api.state.cap,api.state.profile)
+            return await run_in_threadpool(api.state.db.ingest,org,mode,bytes(raw),api.state.rate,api.state.cap,api.state.profile,
+                                           api.state.auto_judge)
         except Conflict:
             raise HTTPException(409,"Ese run_id ya identifica otra evidencia") from None
         except (ValueError,ValidationError,RecursionError,OverflowError):
