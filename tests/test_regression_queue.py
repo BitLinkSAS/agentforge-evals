@@ -8,6 +8,7 @@ de la versión anterior. La API lee el veredicto y marca la versión.
 import json
 from pathlib import Path
 import shutil
+import time
 from uuid import uuid4
 import unittest
 
@@ -137,6 +138,42 @@ class Ejecutar(Base):
         outcome = self.leer(candidata)["outcome"]
         self.assertEqual(outcome["verdict"], "passed")
         self.assertEqual(outcome["comparison"]["worse"], [])
+
+    def test_si_la_carpeta_ya_es_de_otra_configuracion_no_ejecuta_y_queda_en_error(self):
+        """La carpeta se reescribe con cada versión: la corrida pedida para la
+        anterior no puede puntuar la nueva con la etiqueta de la anterior."""
+        primera = self.pedir(tag="v1").json()["id"]
+        self.completar(ApiFalsa(BUENAS))
+        exportada = self.leer(primera)["config_hash"]
+        vieja = self.evals.post("/v1/regressions", headers=self.auth, json={
+            "kind": "team", "slug": "mesa-de-ayuda", "tag": "v0", "config_hash": "sha256:" + "0" * 64}).json()["id"]
+        misma = self.evals.post("/v1/regressions", headers=self.auth, json={
+            "kind": "team", "slug": "mesa-de-ayuda", "tag": "v2", "config_hash": exportada}).json()["id"]
+        self.completar(ApiFalsa(BUENAS))
+        row = self.leer(vieja)
+        self.assertEqual(row["status"], "error")
+        self.assertIn("otra configuración", row["error"])
+        self.assertEqual(self.leer(misma)["status"], "done")
+
+    def test_un_hash_fuera_del_formato_es_422(self):
+        reply = self.evals.post("/v1/regressions", headers=self.auth, json={
+            "kind": "team", "slug": "mesa-de-ayuda", "tag": "v1", "config_hash": "abc"})
+        self.assertEqual(reply.status_code, 422)
+
+    def test_la_candidata_espera_a_su_referencia_si_otro_worker_la_tiene(self):
+        base = self.pedir(tag="v1").json()["id"]
+        candidata = self.pedir(tag="v2", baseline=base).json()["id"]
+        with self.store.connection() as db:  # otro worker la tomó y sigue en ello
+            db.execute("UPDATE regressions SET status='running',claim='otro',lease=? WHERE id=?",
+                       (time.time() + 3600, base))
+        self.completar(ApiFalsa(PEORES))
+        self.assertEqual(self.leer(candidata)["status"], "scoring")
+        with self.store.connection() as db:  # el otro worker murió: su plazo venció
+            db.execute("UPDATE regressions SET lease=0 WHERE id=?", (base,))
+        self.completar(ApiFalsa(BUENAS))
+        self.assertEqual(self.leer(base)["status"], "done")
+        comparison = self.leer(candidata)["outcome"]["comparison"]
+        self.assertTrue(comparison["comparable"], comparison)
 
     def test_una_referencia_de_otro_agente_no_se_compara(self):
         base = self.pedir(kind="agent", slug="soporte", tag="v1").json()["id"]

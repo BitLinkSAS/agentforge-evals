@@ -232,7 +232,7 @@ def create_app(store=None, keys=None, sample_rate=None, daily_cap=None, token_se
         if path is None or not (path / ("team.yaml" if body.kind=="team" else "agent.yaml")).is_file():
             raise HTTPException(404,"Carpeta desconocida")
         try:
-            row = api.state.db.request_regression(org,body.kind,body.slug,body.tag,body.baseline)
+            row = api.state.db.request_regression(org,body.kind,body.slug,body.tag,body.baseline,body.config_hash)
         except LookupError:
             raise HTTPException(404,"Regresión de referencia desconocida") from None
         return public_regression(row)

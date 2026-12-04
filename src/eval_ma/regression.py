@@ -76,8 +76,11 @@ def _journal_path(journal: Path, config_hash: str, tag: str, case: dict) -> Path
 
 
 def run_bundle(path, *, api_client: httpx.Client, evals_client: httpx.Client, seed: str, tag: str,
-               journal: Path) -> Report:
+               journal: Path, expected_config_hash: str | None = None) -> Report:
     bundle = _load(Path(path))
+    if expected_config_hash and bundle.config_hash != expected_config_hash:
+        raise RegressionError(f"La carpeta ya es de otra configuración ({bundle.config_hash}; se pidió "
+                              f"{expected_config_hash}): se exportó otra versión antes de ejecutar esta corrida")
     team = isinstance(bundle, Team)
     org = bundle.organization_id
     run_auth = {"Authorization": "Bearer " + service_token(seed, "run", org)}
@@ -275,6 +278,11 @@ def _finish(db, row) -> bool:
     if row["baseline"] is not None:
         baseline = db.execute("SELECT * FROM regressions WHERE id=? AND tenant=?",
                               (row["baseline"], row["tenant"])).fetchone()
+        # Con varios workers la referencia puede seguir en curso: cerrar ahora la
+        # daría por «no comparable» para siempre. Se espera; siempre es anterior
+        # (se pide con la referencia ya creada), así que su turno llega antes.
+        if baseline is not None and baseline["status"] in ("queued", "running", "scoring"):
+            return False
         comparison = _compare(report, scores, dict(baseline) if baseline else None, row["baseline"])
     verdict = "worse" if comparison and comparison["worse"] else "failed" if failures else "passed"
     outcome = {"verdict": verdict, "failures": failures, "metrics": _aggregate(scores), "comparison": comparison,
@@ -309,7 +317,7 @@ def work_regression(store, *, api_client, evals_client, seed: str, bundles, jour
         if path is None:
             raise RegressionError("Carpeta fuera de la raíz")
         report = run_bundle(path, api_client=api_client, evals_client=evals_client, seed=seed, tag=row["tag"],
-                            journal=Path(journal))
+                            journal=Path(journal), expected_config_hash=row["config_hash"])
         if report.org != row["tenant"]:
             raise RegressionError("La carpeta es de otra organización")
         fields = {"status": "scoring", "target_id": report.target_id, "config_hash": report.config_hash,

@@ -631,6 +631,8 @@ export interface components {
         RegressionRequest: {
             /** Baseline */
             baseline?: number | null;
+            /** Config Hash */
+            config_hash?: string | null;
             /**
              * Kind
              * @enum {string}

@@ -1131,6 +1131,18 @@
             ],
             "title": "Baseline"
           },
+          "config_hash": {
+            "anyOf": [
+              {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Hash"
+          },
           "kind": {
             "enum": [
               "agent",

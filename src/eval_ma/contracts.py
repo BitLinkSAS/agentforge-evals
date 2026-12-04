@@ -202,6 +202,10 @@ class RegressionRequest(BaseModel):
     tag: Tag
     # Corrida de la versión anterior con la que comparar; de la misma organización.
     baseline: int | None = Field(None, ge=1)
+    # La configuración que se exportó al pedirla. La carpeta se reescribe con cada
+    # versión: si al ejecutar ya es otra, la corrida termina en error en vez de
+    # puntuar otra versión con esta etiqueta.
+    config_hash: str | None = Field(None, pattern=r"^sha256:[0-9a-f]{64}$")
 
 
 class GateFailure(BaseModel):

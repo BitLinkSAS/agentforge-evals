@@ -144,7 +144,7 @@ class Store:
         return db.execute("INSERT INTO jobs(run,profile_hash,config,status,created,paid) VALUES(?,?,?,'queued',?,?)",
                           (rid,digest,payload,stamp,int(paid))).lastrowid
 
-    def request_regression(self, tenant, kind, slug, tag, baseline):
+    def request_regression(self, tenant, kind, slug, tag, baseline, config_hash=None):
         """Encola una regresión. La misma etiqueta devuelve la misma fila: reintentar no duplica."""
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -156,8 +156,8 @@ class Store:
                                                        (baseline,tenant)).fetchone():
                 raise LookupError("Referencia desconocida")
             stamp = now()
-            rid = db.execute("""INSERT INTO regressions(tenant,kind,slug,tag,baseline,status,created,updated)
-                VALUES(?,?,?,?,?,'queued',?,?)""",(tenant,kind,slug,tag,baseline,stamp,stamp)).lastrowid
+            rid = db.execute("""INSERT INTO regressions(tenant,kind,slug,tag,baseline,status,created,updated,config_hash)
+                VALUES(?,?,?,?,?,'queued',?,?,?)""",(tenant,kind,slug,tag,baseline,stamp,stamp,config_hash)).lastrowid
             return dict(db.execute("SELECT * FROM regressions WHERE id=?",(rid,)).fetchone())
 
     def label(self, tenant, run_ids, task_verified):
