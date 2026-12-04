@@ -2,9 +2,9 @@
 // La vista de plataforma: todos los clientes → los agentes de un cliente → un agente.
 import { useEffect, useState, type ReactNode } from "react";
 
-import { api, nombres as traerNombres, type Agents } from "../lib/api";
+import { api, directorio as traerDirectorio, type Agents } from "../lib/api";
 import { calidadDe, estadoDe, muestraDe, nombreDelAgente, nombreDelCliente, POCAS, porCliente, sinEvidencia, UMBRALES,
-  type Agente, type Calidad, type Estado, type Indicador } from "../lib/calidad";
+  type Agente, type Calidad, type Directorio, type Estado, type Indicador } from "../lib/calidad";
 
 /** Dónde está la persona. Período y origen van con el lugar: un enlace o «atrás» los conserva. */
 export interface Lugar { cliente?: string; agente?: string; periodo: string; origen: string }
@@ -13,6 +13,12 @@ export const PERIODO = "30", ORIGEN = "production";
 export const periodos = [["7","Últimos 7 días"],["30","Últimos 30 días"],["90","Últimos 90 días"],["todo","Todo el período"]];
 export const origenes = [["production","Conversaciones reales"],["regression","Casos de prueba"],["historical","Histórico importado"],["todos","Todos"]];
 const estados: Record<Estado,string> = {bien:"Bien", atencion:"Atención", revisar:"Revisar", sin_datos:"Sin datos"};
+const SIN_EVALUAR = "Sin conversaciones evaluadas";
+// Cómo está el agente en el panel de AgentForge; «activo» no se anota.
+const situaciones: Record<string,string> = {draft:"borrador", inactive:"inactivo"};
+const Situacion = ({estado}: {estado?: string}) => estado && situaciones[estado] ? <small> · {situaciones[estado]}</small> : null;
+const sinEvaluar = <span className="estado sin_datos"><i aria-hidden="true"/>{SIN_EVALUAR}</span>;
+const vacias = <><td>—</td><td>—</td><td>—</td><td>—</td></>;
 const comprobaciones: Record<string,string> = {id_based_context_precision:"Precisión de la búsqueda",
   id_based_context_recall:"Cobertura de la búsqueda", trajectory_strict_match:"Trayectoria de herramientas esperada",
   causal_task_path:"Precedencia entre agentes", verified_task_completion:"Tarea cumplida y verificada",
@@ -58,12 +64,13 @@ export function Clientes({lugar, ir, epoch, registro}: {lugar: Lugar; ir: (l: Lu
   // Lo recibido se guarda con la consulta que lo pidió: al cambiar de cliente o de
   // filtro no se pinta, ni un instante, la respuesta de la consulta anterior.
   const clave = [lugar.cliente ?? "",dias,modo,epoch].join("|");
-  const [datos,setDatos] = useState<{clave: string; items: Agente[]}|null>(null), [nombres,setNombres] = useState<Record<string,string>>({});
-  const agentes = datos?.clave===clave ? datos.items : null;
+  const [datos,setDatos] = useState<{clave: string; items: Agente[]}|null>(null), [dir,setDir] = useState<Directorio|null>(null);
+  // Hasta tener el directorio no se pinta la lista: si no, saldrían primero sólo los evaluados.
+  const agentes = dir && datos?.clave===clave ? datos.items : null, nombres = dir?.nombres ?? {};
   const [error,setError] = useState("");
   useEffect(()=>{
     const ac = new AbortController();
-    traerNombres(ac.signal).then(n=>{if(!ac.signal.aborted)setNombres(n);});
+    traerDirectorio(ac.signal).then(d=>{if(!ac.signal.aborted)setDir(d);});
     return ()=>ac.abort();
   },[epoch]);
   useEffect(()=>{
@@ -78,47 +85,54 @@ export function Clientes({lugar, ir, epoch, registro}: {lugar: Lugar; ir: (l: Lu
     return ()=>ac.abort();
   },[lugar.cliente,dias,modo,epoch,clave]);
 
-  const filas = agentes ? porCliente(agentes) : [];
+  const filas = agentes && dir ? porCliente(agentes,dir) : [];
+  const registrados = new Map((dir?.agentes ?? []).map(r=>[r.id,r]));
+  const nombreAgente = (a: Agente) => nombreDelAgente(a,registrados.get(a.agent_id ?? ""));
   const cliente = lugar.cliente ? filas.find(f=>f.tenant===lugar.cliente) : undefined;
   const agente = cliente && lugar.agente ? cliente.agentes.find(a=>a.agent_id===lugar.agente) : undefined;
+  const registrado = lugar.agente ? registrados.get(lugar.agente) : undefined;
+  const tituloAgente = agente ? nombreAgente(agente) : registrado?.nombre || "Agente";
+  const conNotas = filas.filter(f=>f.total>0).length, cuantos = (f: typeof filas[number]) => f.agentes.length+f.sinEvaluar.length;
   const nombreCliente = lugar.cliente ? nombreDelCliente(lugar.cliente,nombres) : "";
   const filtros = <div className="filters">
     <label>Período de recepción (UTC)<select value={periodo} onChange={e=>ir({...lugar,periodo:e.target.value})}>{periodos.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
     <label>Origen<select value={origen} onChange={e=>ir({...lugar,origen:e.target.value})}>{origenes.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label></div>;
   const migas = lugar.cliente && <p className="migas"><button className="link" onClick={()=>ir({periodo,origen})}>Clientes</button>
     <span aria-hidden="true">/</span>{lugar.agente ? <button className="link" onClick={()=>ir({cliente:lugar.cliente,periodo,origen})}>{nombreCliente}</button> : <span>{nombreCliente}</span>}
-    {lugar.agente && <><span aria-hidden="true">/</span><span>{agente ? nombreDelAgente(agente) : "Agente"}</span></>}</p>;
+    {lugar.agente && <><span aria-hidden="true">/</span><span>{tituloAgente}</span></>}</p>;
   const estadoDeCarga = <>{error && <p role="alert">{error}</p>}{!agentes && !error && <p role="status">Consultando evaluaciones…</p>}</>;
 
   if (!lugar.cliente) return <>
-    <div className="sectionHead"><div><h1>Calidad por cliente</h1><p>Todos los clientes con respuestas evaluadas en el período, primero los que conviene revisar.</p></div></div>
+    <div className="sectionHead"><div><h1>Calidad por cliente</h1><p>Todos los clientes y sus agentes. Primero los que conviene revisar; al final, los que aún no tienen conversaciones evaluadas en el período.</p></div></div>
     {filtros}{estadoDeCarga}
     {agentes && (filas.length ? <section className="panel"><div className="sectionHead"><h2>Clientes</h2>
-        <small>{entero(filas.length)} clientes · {entero(agentes.length)} agentes · {entero(filas.reduce((n,f)=>n+f.total,0))} respuestas</small></div>
+        <small>{entero(filas.length)} clientes · {entero(filas.reduce((n,f)=>n+cuantos(f),0))} agentes · {entero(filas.reduce((n,f)=>n+f.total,0))} respuestas · {entero(conNotas)} clientes con evaluaciones</small></div>
       <div className="scroll"><table className="calidad"><thead><tr><th>Cliente</th><th>Agentes</th><th>Respuestas</th>{columnas}<th>Última</th><th>Estado</th></tr></thead>
       <tbody>{filas.map(f=><tr key={f.tenant}><td><button className="link" onClick={()=>ir({cliente:f.tenant,periodo,origen})}>{nombreDelCliente(f.tenant,nombres)}</button></td>
-        <td>{f.agentes.length}</td><td>{entero(f.total)}</td><Celdas c={f}/><td>{fecha(f.ultima)}</td><td><Semaforo c={f}/></td></tr>)}</tbody></table></div>
+        <td>{cuantos(f)}</td><td>{entero(f.total)}</td>{f.total ? <Celdas c={f}/> : vacias}<td>{fecha(f.ultima)}</td><td>{f.total ? <Semaforo c={f}/> : sinEvaluar}</td></tr>)}</tbody></table></div>
       <Leyenda/></section>
-      : <section className="panel"><p>Ningún cliente tiene respuestas evaluadas con esta selección. Prueba con un período más largo o con otro origen.</p></section>)}
+      : <section className="panel"><p>No hay clientes que mostrar con esta selección. Prueba con un período más largo o con otro origen.</p></section>)}
   </>;
 
   if (!lugar.agente) return <>
-    {migas}<div className="sectionHead"><div><h1>{nombreCliente}</h1><p>Sus agentes con respuestas evaluadas en el período.</p></div></div>
+    {migas}<div className="sectionHead"><div><h1>{nombreCliente}</h1><p>Todos sus agentes; al final, los que aún no tienen conversaciones evaluadas en el período.</p></div></div>
     {filtros}{estadoDeCarga}
-    {agentes && (cliente ? <section className="panel"><div className="sectionHead"><h2>Agentes</h2>
-        <small>{entero(cliente.agentes.length)} agentes · {entero(cliente.total)} respuestas</small></div>
+    {agentes && (cliente && cuantos(cliente) ? <section className="panel"><div className="sectionHead"><h2>Agentes</h2>
+        <small>{entero(cuantos(cliente))} agentes · {entero(cliente.total)} respuestas</small></div>
       <div className="scroll"><table className="calidad"><thead><tr><th>Agente</th><th>Respuestas</th>{columnas}<th>Tiempo (p95)</th><th>Última</th><th>Estado</th></tr></thead>
       <tbody>{cliente.agentes.map(a=>{ const c = calidadDe([a]); return <tr key={a.agent_id ?? "-"}>
-        <td>{a.agent_id ? <button className="link" onClick={()=>ir({cliente:cliente.tenant,agente:a.agent_id!,periodo,origen})}>{nombreDelAgente(a)}</button> : "Sin identificar"}</td>
-        <td>{entero(a.total)}</td><Celdas c={c}/><td>{segundos(a.p95_ms)}</td><td>{fecha(a.last_recorded_at)}</td><td><Semaforo c={c}/></td></tr>; })}</tbody></table></div>
+        <td>{a.agent_id ? <button className="link" onClick={()=>ir({cliente:cliente.tenant,agente:a.agent_id!,periodo,origen})}>{nombreAgente(a)}</button> : "Sin identificar"}<Situacion estado={registrados.get(a.agent_id ?? "")?.estado}/></td>
+        <td>{entero(a.total)}</td><Celdas c={c}/><td>{segundos(a.p95_ms)}</td><td>{fecha(a.last_recorded_at)}</td><td><Semaforo c={c}/></td></tr>; })}
+        {cliente.sinEvaluar.map(r=><tr key={r.id}><td>{r.nombre || "Agente "+r.id.slice(0,8)}<Situacion estado={r.estado}/></td>
+          <td>0</td>{vacias}<td>—</td><td>—</td><td>{sinEvaluar}</td></tr>)}</tbody></table></div>
       <Leyenda/></section>
-      : <section className="panel"><p>Este cliente no tiene respuestas evaluadas con esta selección.</p></section>)}
+      : <section className="panel"><p>Este cliente todavía no tiene agentes ni respuestas evaluadas con esta selección.</p></section>)}
   </>;
 
   const c = agente ? calidadDe([agente]) : null;
   const aparte = agente ? sinEvidencia([agente]) : [];
   return <>
-    {migas}<div className="sectionHead"><div><h1>{agente ? nombreDelAgente(agente) : "Agente"}</h1><p>{nombreCliente}</p></div>
+    {migas}<div className="sectionHead"><div><h1>{tituloAgente}</h1><p>{nombreCliente}</p></div>
       {agente && c && <Semaforo c={c}/>}</div>
     {filtros}{estadoDeCarga}
     {agentes && !agente && <section className="panel"><p>Este agente no tiene respuestas evaluadas con esta selección.</p></section>}

@@ -47,6 +47,21 @@ test("Una fila por cliente, primero los que hay que revisar y luego por volumen"
   assert.equal(filas[1].ultima, "2026-12-03T00:00:00+00:00");
 });
 
+test("Con el directorio salen todos los clientes y agentes; los que no tienen respuestas, al final", () => {
+  const directorio = { nombres: { grande: "Zeta", vacio: "Beta", nuevo: "Alfa" }, agentes: [
+    { id: "a", nombre: "Ventas", cliente: "grande", estado: "active" },
+    { id: "z", nombre: "Soporte", cliente: "grande", estado: "draft" },
+    { id: "n", nombre: "Citas", cliente: "nuevo", estado: "active" },
+    { id: "h", nombre: "Huérfano", cliente: "sin-nombre", estado: "inactive" }] };
+  const filas = porCliente([agente("grande", "a", 50, { grounded_response: m(50, 1) }),
+    agente("borrado", "x", 2, { grounded_response: m(2, 1) })], directorio);
+  assert.deepEqual(filas.map(f => [f.tenant, f.estado, f.total, f.agentes.length, f.sinEvaluar.map(r => r.id)]), [
+    ["grande", "bien", 50, 1, ["z"]], ["borrado", "bien", 2, 1, []],
+    ["nuevo", "sin_datos", 0, 0, ["n"]], ["sin-nombre", "sin_datos", 0, 0, ["h"]], ["vacio", "sin_datos", 0, 0, []]]);
+  assert.equal(nombreDelAgente({ agent_id: "a", agent_name: null }, directorio.agentes[0]), "Ventas");
+  assert.equal(nombreDelAgente({ agent_id: "a", agent_name: "Firmado" }, directorio.agentes[0]), "Firmado");
+});
+
 test("Las comprobaciones que nunca puntuaron por falta de referencia van aparte", () => {
   const aparte = sinEvidencia([
     agente("o", "a", 5, { grounded_response: m(5, 1), verified_task_completion: m(0, null, 5), permitted_tool_calls: m(0, null) }),

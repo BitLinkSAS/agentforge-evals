@@ -136,8 +136,14 @@ export async function tokenDePlataforma(config: ConfigOidc, accessToken: string,
  * AgentForge. Es un adorno: si AgentForge no contesta (o aún no publica la ruta),
  * la consola sigue y muestra el id. Sólo la sesión vencida se propaga.
  */
-export async function nombresDeOrganizaciones(config: ConfigOidc, accessToken: string,
-  buscar: Buscar = fetch): Promise<Record<string, string>> {
+/** Un agente tal como lo registra AgentForge, tenga o no respuestas evaluadas. */
+export interface AgenteRegistrado { id: string; nombre: string; cliente: string; estado: string }
+export interface Directorio { nombres: Record<string, string>; agentes: AgenteRegistrado[] }
+const VACIO = (): Directorio => ({nombres: {}, agentes: []});
+
+/** Nombres de las organizaciones y lista completa de agentes. Si AgentForge no responde, vacío. */
+export async function directorioDeAgentForge(config: ConfigOidc, accessToken: string,
+  buscar: Buscar = fetch): Promise<Directorio> {
   let respuesta: Response;
   try {
     respuesta = await buscar(`${config.api}/api/platform/evals/organizaciones/`, {
@@ -145,18 +151,25 @@ export async function nombresDeOrganizaciones(config: ConfigOidc, accessToken: s
       headers: {Authorization: `Bearer ${accessToken}`},
     });
   } catch {
-    return {};
+    return VACIO();
   }
   if (respuesta.status === 401) throw new ErrorDeAcceso("sesion_vencida", "La sesión venció.");
-  if (!respuesta.ok) return {};
-  const datos = await respuesta.json().catch(() => null) as {organizations?: unknown} | null;
+  if (!respuesta.ok) return VACIO();
+  const datos = await respuesta.json().catch(() => null) as {organizations?: unknown; agents?: unknown} | null;
   const nombres: Record<string, string> = {};
   for (const fila of Array.isArray(datos?.organizations) ? datos.organizations : []) {
     if (typeof fila?.id === "string" && typeof fila?.name === "string" && fila.name.trim()) {
       nombres[fila.id] = fila.name.trim().slice(0, 200);
     }
   }
-  return nombres;
+  const agentes: AgenteRegistrado[] = [];
+  for (const fila of Array.isArray(datos?.agents) ? datos.agents : []) {
+    if (typeof fila?.id !== "string" || typeof fila?.organization !== "string") continue;
+    agentes.push({id: fila.id, cliente: fila.organization,
+      nombre: typeof fila.name === "string" ? fila.name.trim().slice(0, 200) : "",
+      estado: typeof fila.status === "string" ? fila.status.slice(0, 40) : ""});
+  }
+  return {nombres, agentes};
 }
 
 export async function revocar(config: ConfigOidc, token: string, buscar: Buscar = fetch): Promise<void> {

@@ -123,13 +123,13 @@ function agente(tenant, id, nombre, total, metricas) {
   };
 }
 
-function consola(pedidos = []) {
+function consola(pedidos = [], registrados = []) {
   const agentes = [agente("org-norte", "ag-ventas", "Ventas", 8, { respaldo: 1, errores: 0 }),
     agente("org-norte", "ag-cobros", "Cobros", 2, { respaldo: 1, errores: 0 }),
     agente("org-sur", "ag-citas", null, 6, { respaldo: 0.5, errores: 0.5 })];
   return async path => {
     pedidos.push(path);
-    if (path.startsWith("/api/nombres")) return Response.json({ organizations: { "org-norte": "Tienda Norte" } });
+    if (path.startsWith("/api/nombres")) return Response.json({ organizations: { "org-norte": "Tienda Norte" }, agents: registrados });
     if (path.startsWith("/api/evaluations/agents")) {
       const org = new URL(path, "http://x").searchParams.get("org");
       return Response.json({ items: agentes.filter(a => !org || a.tenant === org) });
@@ -150,6 +150,22 @@ test("Abre con todos los clientes por su nombre, primero los que hay que revisar
   const consulta = new URL(pedidos.find(p => p.startsWith("/api/evaluations/agents")), "http://x").searchParams;
   assert.equal(consulta.get("mode"), "production", "por defecto, sólo conversaciones reales");
   assert.match(consulta.get("since"), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test("También salen los clientes y agentes que aún no tienen conversaciones evaluadas", async () => {
+  await mount(consola([], [
+    { id: "ag-ventas", nombre: "Ventas (panel)", cliente: "org-norte", estado: "active" },
+    { id: "ag-nuevo", nombre: "Postventa", cliente: "org-norte", estado: "draft" },
+    { id: "ag-otro", nombre: "Recepción", cliente: "org-nueva", estado: "active" }]), null);
+  assert.deepEqual(filas().map(f => [f[0], f[1], f[2], f[3], f[8]]), [
+    ["Cliente org-sur", "1", "6", "50 %", "Revisar"],
+    ["Tienda Norte", "3", "10", "100 %", "Bien"],
+    ["Cliente org-nuev", "1", "0", "—", "Sin conversaciones evaluadas"]]);
+  assert.match(document.body.textContent, /3 clientes · 5 agentes · 16 respuestas · 2 clientes con evaluaciones/);
+
+  await click("Tienda Norte");
+  assert.deepEqual(filas().map(f => [f[0], f[1], f[8]]), [["Ventas", "8", "Bien"], ["Cobros", "2", "Bienpocas respuestas"],
+    ["Postventa · borrador", "0", "Sin conversaciones evaluadas"]]);
 });
 
 test("De un cliente a sus agentes, y de un agente a sus respuestas con la organización fijada", async () => {

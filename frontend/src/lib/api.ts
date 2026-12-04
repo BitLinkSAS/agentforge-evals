@@ -1,20 +1,25 @@
 import type { components } from "@/types/generated";
 
 import { ruta } from "./base";
+import type { Directorio } from "./calidad";
 
 export type Summary = components["schemas"]["Summary"];
 export type Page = components["schemas"]["Page"];
 export type Detail = components["schemas"]["Detail"];
 export type Agents = components["schemas"]["AgentsPage"];
 
-/** Id → nombre de las organizaciones. Si no se pueden traer, vacío: la consola muestra el id. */
-export async function nombres(signal: AbortSignal): Promise<Record<string, string>> {
+/**
+ * Nombres de las organizaciones y lista completa de agentes de AgentForge.
+ * Si no se pueden traer, vacío: la consola muestra sólo lo que tiene evaluaciones, por su id.
+ */
+export async function directorio(signal: AbortSignal): Promise<Directorio> {
   try {
     const response = await fetch(ruta("/api/nombres"), {cache: "no-store", signal});
     const datos = response.ok ? await response.json() : null;
-    return datos && typeof datos.organizations === "object" && datos.organizations ? datos.organizations : {};
+    return {nombres: datos && typeof datos.organizations === "object" && datos.organizations ? datos.organizations : {},
+      agentes: Array.isArray(datos?.agents) ? datos.agents : []};
   } catch {
-    return {};
+    return {nombres: {}, agentes: []};
   }
 }
 

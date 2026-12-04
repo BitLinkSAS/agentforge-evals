@@ -185,9 +185,13 @@ test("Bajo una ruta del panel el retorno OIDC vuelve a esa ruta", () => {
 
 test("Los nombres de las organizaciones se piden con el access token y sólo dejan pasar id y nombre", async () => {
   const { buscar, llamadas } = servidorFalso({ "/api/platform/evals/organizaciones/": () => Response.json({ organizations: [
-    { id: "o-1", name: " Tienda Norte " }, { id: "o-2", name: "" }, { id: 3, name: "Sin id de texto" }, null] }) });
+    { id: "o-1", name: " Tienda Norte " }, { id: "o-2", name: "" }, { id: 3, name: "Sin id de texto" }, null],
+    agents: [{ id: "a-1", name: " Ventas ", organization: "o-1", status: "draft", secreto: "no pasa" },
+      { id: "a-2", organization: "o-2" }, { id: "a-3", name: "Sin organización" }, null] }) });
   const r = await nombresParaLaSesion(config, sesion(), buscar);
   assert.deepEqual([r.nombres, r.cambio], [{ "o-1": "Tienda Norte" }, false]);
+  assert.deepEqual(r.agentes, [{ id: "a-1", cliente: "o-1", nombre: "Ventas", estado: "draft" },
+    { id: "a-2", cliente: "o-2", nombre: "", estado: "" }]);
   assert.equal(llamadas[0].opciones.headers.Authorization, "Bearer at-1");
 });
 

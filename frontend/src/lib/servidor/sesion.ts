@@ -1,6 +1,6 @@
 // Lo que la cookie de sesión lleva, y cómo se consigue el JWT de evals con ella.
 import type { ConfigOidc } from "./config";
-import { ErrorDeAcceso, nombresDeOrganizaciones, renovar, tokenDePlataforma, type Buscar, type Identidad, type TokenDeEvals,
+import { ErrorDeAcceso, directorioDeAgentForge, renovar, tokenDePlataforma, type AgenteRegistrado, type Buscar, type Identidad, type TokenDeEvals,
   type Tokens } from "./oidc";
 
 export interface Sesion {
@@ -54,21 +54,21 @@ export async function credencialDeEvals(config: ConfigOidc, sesion: Sesion, busc
   return {sesion: nueva, token: ev.token, cambio: true, renovada: actual !== sesion};
 }
 
-/** Los nombres de las organizaciones, renovando antes el access token si hace falta. */
+/** Los nombres de las organizaciones y la lista de agentes, renovando antes el access token si hace falta. */
 export async function nombresParaLaSesion(config: ConfigOidc, sesion: Sesion, buscar: Buscar = fetch,
-  ahora = Math.floor(Date.now() / 1000)): Promise<{sesion: Sesion; nombres: Record<string, string>; cambio: boolean}> {
+  ahora = Math.floor(Date.now() / 1000)): Promise<{sesion: Sesion; nombres: Record<string, string>; agentes: AgenteRegistrado[]; cambio: boolean}> {
   // Al renovar se conserva el JWT de evals: sigue valiendo hasta su propio vencimiento.
   const renovada = async () => ({...await renovarUnaVez(config, sesion, buscar, ahora), ev: sesion.ev});
   let actual = sesion.atHasta - 15 > ahora ? sesion : await renovada();
-  let nombres: Record<string, string>;
+  let directorio;
   try {
-    nombres = await nombresDeOrganizaciones(config, actual.at, buscar);
+    directorio = await directorioDeAgentForge(config, actual.at, buscar);
   } catch (error) {
     if (!(error instanceof ErrorDeAcceso) || error.codigo !== "sesion_vencida" || actual !== sesion) throw error;
     actual = await renovada();
-    nombres = await nombresDeOrganizaciones(config, actual.at, buscar);
+    directorio = await directorioDeAgentForge(config, actual.at, buscar);
   }
-  return {sesion: actual, nombres, cambio: actual !== sesion};
+  return {sesion: actual, ...directorio, cambio: actual !== sesion};
 }
 
 export function olvidarRenovaciones() { enCurso.clear(); }

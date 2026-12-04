@@ -18,11 +18,18 @@ export interface Calidad {
   herramientas: Indicador;
 }
 
+/** Un agente registrado en AgentForge, tenga o no respuestas evaluadas. */
+export interface Registrado { id: string; nombre: string; cliente: string; estado: string }
+export interface Directorio { nombres: Record<string, string>; agentes: Registrado[] }
+export const SIN_DIRECTORIO: Directorio = {nombres: {}, agentes: []};
+
 export type Estado = "bien" | "atencion" | "revisar" | "sin_datos";
 
 export interface FilaDeCliente extends Calidad {
   tenant: string;
   agentes: Agente[];
+  /** Agentes registrados que no tienen ninguna respuesta en la selección. */
+  sinEvaluar: Registrado[];
   total: number;
   evaluadas: number;
   ultima: string;
@@ -75,17 +82,28 @@ export function estadoDe(c: Calidad): Estado {
 
 const GRAVEDAD: Record<Estado, number> = {revisar: 0, atencion: 1, bien: 2, sin_datos: 3};
 
-/** Una fila por cliente; primero los que hay que revisar, luego los de más volumen. */
-export function porCliente(agentes: Agente[]): FilaDeCliente[] {
+/**
+ * Una fila por cliente: los que tienen respuestas y, con el directorio, también
+ * los que aún no. Primero los que hay que revisar, luego los de más volumen y al
+ * final los que no tienen ninguna respuesta en la selección.
+ */
+export function porCliente(agentes: Agente[], directorio: Directorio = SIN_DIRECTORIO): FilaDeCliente[] {
   const grupos = new Map<string, Agente[]>();
+  for (const tenant of Object.keys(directorio.nombres)) grupos.set(tenant, []);
+  for (const registrado of directorio.agentes) if (!grupos.has(registrado.cliente)) grupos.set(registrado.cliente, []);
   for (const agente of agentes) grupos.set(agente.tenant, [...(grupos.get(agente.tenant) ?? []), agente]);
+  const nombre = (tenant: string) => directorio.nombres[tenant] || tenant;
   const filas = [...grupos].map(([tenant, suyos]) => {
-    const calidad = calidadDe(suyos);
-    return {tenant, agentes: suyos, ...calidad, estado: estadoDe(calidad),
+    const calidad = calidadDe(suyos), vistos = new Set(suyos.map(a => a.agent_id));
+    const sinEvaluar = directorio.agentes.filter(r => r.cliente === tenant && !vistos.has(r.id))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es") || a.id.localeCompare(b.id));
+    return {tenant, agentes: suyos, sinEvaluar, ...calidad, estado: estadoDe(calidad),
       total: suyos.reduce((n, a) => n + a.total, 0), evaluadas: suyos.reduce((n, a) => n + a.evaluated, 0),
       ultima: suyos.reduce((u, a) => a.last_recorded_at > u ? a.last_recorded_at : u, "")};
   });
-  return filas.sort((a, b) => GRAVEDAD[a.estado] - GRAVEDAD[b.estado] || b.total - a.total || a.tenant.localeCompare(b.tenant));
+  return filas.sort((a, b) => GRAVEDAD[a.estado] - GRAVEDAD[b.estado] || b.total - a.total
+    || b.sinEvaluar.length - a.sinEvaluar.length || nombre(a.tenant).localeCompare(nombre(b.tenant), "es")
+    || a.tenant.localeCompare(b.tenant));
 }
 
 /**
@@ -104,5 +122,7 @@ export function sinEvidencia(agentes: Agente[]): {metrica: string; respuestas: n
 }
 
 export const nombreCorto = (id: string | null | undefined) => id ? id.slice(0, 8) : "sin identificar";
-export const nombreDelAgente = (a: Pick<Agente, "agent_id" | "agent_name">) => a.agent_name || "Agente " + nombreCorto(a.agent_id);
+/** El nombre con que firmó sus respuestas; si no, el que tiene en AgentForge. */
+export const nombreDelAgente = (a: Pick<Agente, "agent_id" | "agent_name">, registrado?: Registrado) =>
+  a.agent_name || registrado?.nombre || "Agente " + nombreCorto(a.agent_id);
 export const nombreDelCliente = (tenant: string, nombres: Record<string, string>) => nombres[tenant] || "Cliente " + nombreCorto(tenant);
